@@ -32,6 +32,16 @@ describe("activate", () => {
     deactivate();
   });
 
+  it("sizes the stylesheet's text from core's type tokens, so Larger text reaches it without rules of its own", () => {
+    const rig = fakeApi();
+    activate(rig.api);
+    const css = rig.stylesheets[0].css;
+    expect(css).toContain(rig.api.ui.tokens.textXs);
+    expect(css).toContain(rig.api.ui.tokens.textSm);
+    expect(css).not.toMatch(/font-size: \d+px|sl-larger-text|sl-title-headings/);
+    deactivate();
+  });
+
   it("reads the library, and supplies no atlas page while it is empty", async () => {
     const rig = fakeApi();
     activate(rig.api);

@@ -5,14 +5,15 @@ look-up tables: put a `.cube` LUT or a HaldCLUT film simulation on a photo,
 keep your LUTs in one library across every project, and save a photo's look
 as a LUT of its own.
 
-## The LUT panel
+## The LUT Tools panel
 
-The **LUT** panel sits in Develop.
+The **LUT Tools** panel sits in Develop.
 
 - **Library.** *Add files…* takes `.cube` files and HaldCLUT images (PNG,
   TIFF or JPEG). *Add folder…* takes every LUT in a folder and its
-  subfolders, grouped under the folder's name. Search by name or folder,
-  right-click a LUT to rename it, and use ✕ (or right-click) to remove it.
+  subfolders, grouped under the folder's name. Search by name or folder.
+  To rename a LUT, double-click it, press F2 on it or right-click it. Use ✕
+  (or right-click) to remove it.
   Right-click a folder's heading to remove the whole folder. The library is
   kept between sessions and shared by every project and window.
 - **Pick a LUT** by clicking it. Hover over a LUT to see it on the photo
@@ -21,7 +22,8 @@ The **LUT** panel sits in Develop.
 - **Input** and **Output** are the encodings the LUT expects and produces:
   sRGB (the default, and what most looks and film simulations expect),
   Rec.709 (gamma 2.4), Gamma 2.2 or Linear. The choice is remembered for each
-  LUT the next time you use it.
+  LUT the next time you use it, and undoing a change of encoding undoes it
+  there too.
 - **Remove** takes the LUT off the photo.
 
 The LUT is part of the photo's edit, so undo, copy and paste, presets,

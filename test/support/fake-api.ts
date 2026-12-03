@@ -46,7 +46,12 @@ export interface Rig {
   sliders(root: ParentNode): SliderProps[];
   /** The open context menu's props, if any. */
   menu(): ContextMenuProps | null;
+  /** The catalogue's active photo. Develop opens its edit in a later update:
+   *  see `loadEdit`. */
   setPhoto(photo: CatalogPhoto | undefined): void;
+  /** Opens `photoId`'s edit in Develop, its id and param bag in one update, as
+   *  core's develop store does. */
+  loadEdit(photoId: string, params: Record<string, unknown>): void;
 }
 
 export function fakeApi(initial: Record<string, unknown> = {}): Rig {
@@ -60,10 +65,20 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const alerts: { title: string; message: string }[] = [];
   const confirm = { answer: true, asked: [] as string[] };
   const defaults = new Map<string, unknown>();
-  const photo = create<{ params: Record<string, unknown>; active: CatalogPhoto | undefined }>()(() => ({
+  const photo = create<{ params: Record<string, unknown>; active: CatalogPhoto | undefined; developId: string | null }>()(() => ({
     params: { ...initial },
     active: undefined,
+    developId: null,
   }));
+  const developState = () => ({
+    photoId: photo.getState().developId,
+    setDynParams: (patch: Record<string, unknown>) => photo.setState((s) => ({ params: { ...s.params, ...patch } })),
+    commitEdit: async (label: string) => void commits.push(label),
+  });
+  const useDevelopStore = Object.assign(
+    <T,>(select: (s: { photoId: string | null }) => T): T => photo((s) => select({ photoId: s.developId })),
+    { getState: developState },
+  );
   const sliderProps = new Map<number, SliderProps>();
   let menuProps: ContextMenuProps | null = null;
   let nextSlider = 0;
@@ -103,21 +118,59 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
 
   const plain =
     (tag: string) =>
-    ({ children, title, label }: Props) =>
-      React.createElement(tag, null, title as React.ReactNode, label as React.ReactNode, children);
-  const Button = ({ children, onClick, disabled }: Props) =>
-    React.createElement("button", { onClick: onClick as () => void, disabled: disabled as boolean }, children);
-  const Select = ({ value, onChange, options, ariaLabel }: Props) =>
+    ({ children, title, label, hint }: Props) =>
+      React.createElement(tag, null, title as React.ReactNode, label as React.ReactNode, children, hint as React.ReactNode);
+  const Button = ({ children, onClick, disabled, title }: Props) =>
+    React.createElement("button", { onClick: onClick as () => void, disabled: disabled as boolean, title: title as string | undefined }, children);
+  const TextInput = ({ value, onChange, ...rest }: Props) =>
+    React.createElement("input", {
+      ...rest,
+      value: value as string,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => (onChange as (v: string) => void)(e.target.value),
+    });
+  const Select = ({ value, onChange, options, ariaLabel, title }: Props) =>
     React.createElement(
       "select",
       {
         "aria-label": ariaLabel as string,
+        title: title as string | undefined,
         value: value as string,
         onChange: (e: React.ChangeEvent<HTMLSelectElement>) => (onChange as (v: string) => void)(e.target.value),
       },
       (options as { value: string; label: string }[]).map((o) => React.createElement("option", { key: o.value, value: o.value }, o.label)),
     );
   const ProgressBar = ({ value }: Props) => React.createElement("progress", { value: value as number });
+  const List = ({ children, ariaLabel }: Props) => React.createElement("ol", { "aria-label": ariaLabel as string | undefined }, children);
+  const ListRow = ({ label, current, renaming, onRename, onRenamingChange, onRemove, removeLabel, ...rest }: Props) => {
+    const done = (name: string | null) => {
+      if (name !== null && name.trim() && name.trim() !== label) (onRename as (n: string) => void)(name.trim());
+      (onRenamingChange as ((r: boolean) => void) | undefined)?.(false);
+    };
+    return React.createElement(
+      "li",
+      null,
+      renaming
+        ? React.createElement("input", {
+            "aria-label": "Name",
+            autoFocus: true,
+            defaultValue: label as string,
+            onBlur: (e: React.FocusEvent<HTMLInputElement>) => done(e.currentTarget.value),
+            onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+              if (e.key === "Enter") done(e.currentTarget.value);
+              if (e.key === "Escape") done(null);
+            },
+          })
+        : React.createElement("button", { ...rest, "aria-current": current ? "true" : undefined }, React.createElement("span", null, label as React.ReactNode)),
+      onRemove ? React.createElement("button", { "aria-label": removeLabel as string, title: removeLabel as string, onClick: onRemove as () => void }, "×") : null,
+    );
+  };
+  const ListGroup = ({ title, count, open, onOpenChange, children }: Props) =>
+    React.createElement(
+      "li",
+      null,
+      React.createElement("button", { "aria-expanded": open as boolean, onClick: () => (onOpenChange as (o: boolean) => void)(!open) }, title as React.ReactNode, React.createElement("span", null, count as number)),
+      open ? React.createElement("ol", null, children) : null,
+    );
 
   const tokens = new Proxy({}, { get: (_t, key) => `var(--${String(key)})` });
 
@@ -140,8 +193,12 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     components: { Slider, ContextMenu },
     ui: {
       Button,
+      TextInput,
       Select,
       ProgressBar,
+      List,
+      ListRow,
+      ListGroup,
       Field: plain("div"),
       Section: plain("section"),
       Stack: plain("div"),
@@ -158,14 +215,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       setViewValues: (v: Record<string, unknown> | null) => void viewValues.push(v),
     },
     catalog: { useActivePhoto: () => photo((s) => s.active) },
-    stores: {
-      useDevelopStore: {
-        getState: () => ({
-          setDynParams: (patch: Record<string, unknown>) => photo.setState((s) => ({ params: { ...s.params, ...patch } })),
-          commitEdit: async (label: string) => void commits.push(label),
-        }),
-      },
-    },
+    stores: { useDevelopStore },
     registry: { use: <T,>(select: (s: { processingStages: Record<string, unknown> }) => T): T => select({ processingStages: {} }) },
   };
 
@@ -189,6 +239,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       }),
     menu: () => menuProps,
     setPhoto: (active) => photo.setState({ active }),
+    loadEdit: (developId, params) => photo.setState({ developId, params: { ...params } }),
   };
 }
 
