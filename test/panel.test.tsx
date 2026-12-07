@@ -120,6 +120,7 @@ describe("the LUT panel", () => {
     const v = entry(library, "Velvia");
     expect(rig.params()).toEqual(applyPatch(v.key, v.sig, v.layout, "Velvia", { strength: 1, inEnc: 1, outEnc: 1 }));
     expect(rig.commits).toEqual(["LUT"]);
+    expect(rig.details).toEqual(["Velvia"]);
     expect(rig.viewValues.at(-1)).toBeNull();
   });
 
@@ -132,8 +133,9 @@ describe("the LUT panel", () => {
     expect(slider).toMatchObject({ label: "Strength", value: 100, min: 0, max: 100 });
     act(() => slider.onChange(40));
     expect(rig.params()[qualified("strength")]).toBe(0.4);
-    act(() => slider.onCommit?.());
+    act(() => rig.sliders(container)[0].onCommit?.());
     expect(rig.commits).toEqual(["LUT", "LUT strength"]);
+    expect(rig.details.at(-1)).toBe("Strength 40%");
     fireEvent.click(screen.getByText("Portra"));
     expect(rig.params()[qualified("strength")]).toBe(0.4);
     expect(rig.params()[qualified("lut")]).toEqual(idToUniform(entry(library, "Portra").key));
@@ -149,6 +151,9 @@ describe("the LUT panel", () => {
     fireEvent.change(screen.getByLabelText("LUT input encoding"), { target: { value: "3" } });
     expect(rig.params()[qualified("inEnc")]).toBe(3);
     expect(rig.commits.at(-1)).toBe("LUT encoding");
+    expect(rig.details.at(-1)).toBe("Input Linear");
+    fireEvent.change(screen.getByLabelText("LUT output encoding"), { target: { value: "2" } });
+    expect(rig.details.at(-1)).toBe("Output Gamma 2.2");
     await waitFor(() => expect(entry(library, "Warm").inEnc).toBe(3));
   });
 
@@ -236,6 +241,7 @@ describe("the LUT panel", () => {
     fireEvent.click(screen.getByText("Remove"));
     expect(rig.params()).toEqual({});
     expect(rig.commits).toEqual(["LUT", "Remove LUT"]);
+    expect(rig.details).toEqual(["Warm", "Warm"]);
   });
 
   it("searches names and folders", async () => {

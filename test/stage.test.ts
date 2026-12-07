@@ -19,6 +19,7 @@ import {
   settingsPatch,
 } from "../src/params";
 import { ATLAS_KEY, BAKE_GLSL, BAKE_HELPERS, LOOK_GLSL, LOOK_HELPERS, bakeStage, lookStage } from "../src/stage";
+import { ENCODINGS } from "../src/encoding";
 import { identityCube } from "../src/lut";
 
 const code = (glsl: string): string => glsl.replace(/\/\/.*$/gm, "");
@@ -183,5 +184,20 @@ describe("the param bag", () => {
   it("reads a damaged bag as no LUT at the defaults", () => {
     const look = readLook((k) => ({ [qualified("lut")]: "x", [qualified("strength")]: 7, [qualified("inEnc")]: 9 })[k]);
     expect(look).toEqual({ key: 0, sig: 0, name: null, settings: { strength: 1, inEnc: 0, outEnc: 0 } });
+  });
+});
+
+describe("how the look's values read in History", () => {
+  const look = new Map(lookStage().uniforms.map((u) => [u.key, u]));
+
+  it("shows the strength as the slider does, a percentage", () => {
+    expect(look.get("strength")?.display).toEqual({ scale: 100, unit: "%", decimals: 0 });
+  });
+
+  it("names the encodings as the selects do", () => {
+    const names = ["sRGB", "Rec.709 (gamma 2.4)", "Gamma 2.2", "Linear"];
+    expect(look.get("inEnc")?.display).toEqual({ options: names });
+    expect(look.get("outEnc")?.display).toEqual({ options: names });
+    expect(ENCODINGS.map((e) => e.label)).toEqual(names);
   });
 });

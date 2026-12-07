@@ -37,6 +37,8 @@ export interface Rig {
   params(): Readonly<Record<string, unknown>>;
   /** The labels of the undo steps the extension made, in order. */
   commits: string[];
+  /** The detail each undo step was committed with, in step order. */
+  details: (string | undefined)[];
   /** Each setViewValues call, in order. */
   viewValues: (Record<string, unknown> | null)[];
   alerts: { title: string; message: string }[];
@@ -61,6 +63,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const stylesheets: StylesheetContribution[] = [];
   const textures = new Map<string, StageTextureData>();
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const viewValues: (Record<string, unknown> | null)[] = [];
   const alerts: { title: string; message: string }[] = [];
   const confirm = { answer: true, asked: [] as string[] };
@@ -73,7 +76,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const developState = () => ({
     photoId: photo.getState().developId,
     setDynParams: (patch: Record<string, unknown>) => photo.setState((s) => ({ params: { ...s.params, ...patch } })),
-    commitEdit: async (label: string) => void commits.push(label),
+    commitEdit: async (label: string, options?: { detail?: string }) => void (commits.push(label), details.push(options?.detail)),
   });
   const useDevelopStore = Object.assign(
     <T,>(select: (s: { photoId: string | null }) => T): T => photo((s) => select({ photoId: s.developId })),
@@ -95,7 +98,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
           for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
           return { params: next };
         }),
-      commit: (label) => void commits.push(label),
+      commit: (label, options) => void (commits.push(label), details.push(options?.detail)),
     };
   }
 
@@ -228,6 +231,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     textures,
     params: () => photo.getState().params,
     commits,
+    details,
     viewValues,
     alerts,
     confirm,

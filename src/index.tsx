@@ -30,7 +30,7 @@ export const activeLibrary = (): Library | null => library;
 function reset(): void {
   const dev = api.stores.useDevelopStore.getState();
   dev.setDynParams(removePatch());
-  void dev.commitEdit("LUT reset");
+  void dev.commitEdit("LUT reset", { detail: "All settings" });
 }
 
 export function activate(host: SafelightAPI): void {

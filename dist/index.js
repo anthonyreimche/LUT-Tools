@@ -1015,7 +1015,7 @@ function Ve(e) {
 }
 //#endregion
 //#region src/stage.ts
-var He = [
+var He = { options: e.map((e) => e.label) }, Ue = [
 	{
 		key: "active",
 		glslType: "int",
@@ -1039,17 +1039,26 @@ var He = [
 			min: 0,
 			max: 1
 		},
-		label: "Strength"
+		label: "Strength",
+		display: {
+			scale: 100,
+			unit: "%",
+			decimals: 0
+		}
 	},
 	{
 		key: "inEnc",
 		glslType: "int",
-		default: H.inEnc
+		default: H.inEnc,
+		label: "Input encoding",
+		display: He
 	},
 	{
 		key: "outEnc",
 		glslType: "int",
-		default: H.outEnc
+		default: H.outEnc,
+		label: "Output encoding",
+		display: He
 	},
 	{
 		key: "kind",
@@ -1112,7 +1121,7 @@ var He = [
 		glslType: "vec2",
 		default: [0, 1]
 	}
-], U = `${n}`, Ue = `
+], U = `${n}`, We = `
 highp ivec2 ltTexel(highp int i) { return ivec2(i % ${U}, i / ${U}); }
 
 highp uint ltWord(highp int i) {
@@ -1196,27 +1205,27 @@ vec3 ltEncode(vec3 v, int enc) {
   else if (enc == 2) e = pow(max(a, vec3(1e-30)), vec3(1.0 / 2.2));
   return sign(v) * e;
 }
-`, We = "\nif (active != 0 && strength > 0.0) {\n  highp int base = ltFind(lut, sig);\n  if (base >= 0) {\n    highp int m1 = int(n1);\n    vec3 light = ltDecode(c, 0);\n    vec3 e = inEnc == 0 ? c : ltEncode(light, inEnc);\n    bool shaped = (kind & 1) != 0;\n    vec3 ec = shaped ? clamp(e, lo1, hi1) : clamp(e, lo3, hi3);\n    vec3 v = ec;\n    if (shaped) {\n      vec3 x = (ec - lo1) / (hi1 - lo1);\n      v = vec3(ltShaper(base, m1, 0, x.x, range1), ltShaper(base, m1, 1, x.y, range1), ltShaper(base, m1, 2, x.z, range1));\n    }\n    if ((kind & 2) != 0) {\n      highp int base3 = base + (shaped ? 3 * (m1 - 1) : 0);\n      v = ltCube(base3, n3, (clamp(v, lo3, hi3) - lo3) / (hi3 - lo3), range3);\n    }\n    vec3 graded = v;\n    if (outEnc != 0 || any(notEqual(e, ec))) graded = ltEncode(ltDecode(v, outEnc) + (light - ltDecode(ec, inEnc)), 0);\n    c = mix(c, graded, strength);\n  }\n}\n";
-function Ge() {
+`, Ge = "\nif (active != 0 && strength > 0.0) {\n  highp int base = ltFind(lut, sig);\n  if (base >= 0) {\n    highp int m1 = int(n1);\n    vec3 light = ltDecode(c, 0);\n    vec3 e = inEnc == 0 ? c : ltEncode(light, inEnc);\n    bool shaped = (kind & 1) != 0;\n    vec3 ec = shaped ? clamp(e, lo1, hi1) : clamp(e, lo3, hi3);\n    vec3 v = ec;\n    if (shaped) {\n      vec3 x = (ec - lo1) / (hi1 - lo1);\n      v = vec3(ltShaper(base, m1, 0, x.x, range1), ltShaper(base, m1, 1, x.y, range1), ltShaper(base, m1, 2, x.z, range1));\n    }\n    if ((kind & 2) != 0) {\n      highp int base3 = base + (shaped ? 3 * (m1 - 1) : 0);\n      v = ltCube(base3, n3, (clamp(v, lo3, hi3) - lo3) / (hi3 - lo3), range3);\n    }\n    vec3 graded = v;\n    if (outEnc != 0 || any(notEqual(e, ec))) graded = ltEncode(ltDecode(v, outEnc) + (light - ltDecode(ec, inEnc)), 0);\n    c = mix(c, graded, strength);\n  }\n}\n";
+function Ke() {
 	return {
 		id: L,
 		name: "LUT",
 		phase: "display-adjust",
 		priority: 900,
 		space: { encoding: "perceptual" },
-		uniforms: He.map((e) => ({ ...e })),
+		uniforms: Ue.map((e) => ({ ...e })),
 		textures: [{
 			key: V,
 			kind: "lut",
 			format: "rgba8"
 		}],
-		helpers: Ue,
-		glsl: We,
+		helpers: We,
+		glsl: Ge,
 		dormantWhen: { active: 0 }
 	};
 }
-var W = (e) => `${R}.${e}`, Ke = "\nvec3 ltGridLight(vec3 g) {\n  return mix(pow((g + 0.055) / 1.055, vec3(2.4)), g / 12.92, vec3(lessThanEqual(g, vec3(0.04045))));\n}\n", qe = "\nif (bake != 0) {\n  highp ivec2 cells = gridCells;\n  highp ivec2 cell = clamp(ivec2(vUv * vec2(cells)), ivec2(0), cells - 1);\n  highp int k = int(gridStart) + cell.y * cells.x + cell.x;\n  highp int n = gridSize;\n  vec3 g = vec3(0.0);\n  if (k < n * n * n) g = vec3(float(k % n), float((k / n) % n), float(k / (n * n))) * (gridTop / float(n - 1));\n  lin = ltGridLight(g);\n}\n";
-function Je() {
+var W = (e) => `${R}.${e}`, qe = "\nvec3 ltGridLight(vec3 g) {\n  return mix(pow((g + 0.055) / 1.055, vec3(2.4)), g / 12.92, vec3(lessThanEqual(g, vec3(0.04045))));\n}\n", Je = "\nif (bake != 0) {\n  highp ivec2 cells = gridCells;\n  highp ivec2 cell = clamp(ivec2(vUv * vec2(cells)), ivec2(0), cells - 1);\n  highp int k = int(gridStart) + cell.y * cells.x + cell.x;\n  highp int n = gridSize;\n  vec3 g = vec3(0.0);\n  if (k < n * n * n) g = vec3(float(k % n), float((k / n) % n), float(k / (n * n))) * (gridTop / float(n - 1));\n  lin = ltGridLight(g);\n}\n";
+function Ye() {
 	return {
 		id: R,
 		name: "LUT export grid",
@@ -1249,15 +1258,15 @@ function Je() {
 				default: 1
 			}
 		],
-		helpers: Ke,
-		glsl: qe,
+		helpers: qe,
+		glsl: Je,
 		dormantWhen: { bake: 0 },
 		presetScope: "per-image"
 	};
 }
 //#endregion
 //#region src/bake.ts
-var G = .99, Ye = [
+var G = .99, Xe = [
 	"highlights",
 	"shadows",
 	"highlightDetail",
@@ -1268,7 +1277,7 @@ var G = .99, Ye = [
 	"sharpening",
 	"luminanceNR",
 	"colorNR"
-], Xe = [
+], Ze = [
 	"vignette",
 	"grain",
 	"masks",
@@ -1278,17 +1287,17 @@ var G = .99, Ye = [
 	"transform",
 	"uprightMode",
 	"guidedLines"
-], Ze = /\b(srcUv|sensorUv|vUv|gl_FragCoord|uImage|readSource|stageResult|uImageAspect|rawLuma|lumaLod|uViewport)\b/, Qe = /\b(readSource|fetchInput)\b/, $e = /\b(readPrev|readPrev4|fetchPrev4)\b/, et = (e) => `${e.glsl}\n${e.helpers ?? ""}`;
-function tt(e) {
+], Qe = /\b(srcUv|sensorUv|vUv|gl_FragCoord|uImage|readSource|stageResult|uImageAspect|rawLuma|lumaLod|uViewport)\b/, $e = /\b(readSource|fetchInput)\b/, et = /\b(readPrev|readPrev4|fetchPrev4)\b/, tt = (e) => `${e.glsl}\n${e.helpers ?? ""}`;
+function nt(e) {
 	if (e.phase === "geometry") return !0;
 	let t = e.passes ?? [];
-	return t.some((e) => Qe.test(et(e))) || t.length > 0 && $e.test(et(t[0])) || (e.textures ?? []).some((e) => e.kind === "coverage" || e.kind === "paint" || e.kind === "atlas") ? !0 : Ze.test(e.glsl) || Ze.test(e.helpers ?? "");
+	return t.some((e) => $e.test(tt(e))) || t.length > 0 && et.test(tt(t[0])) || (e.textures ?? []).some((e) => e.kind === "coverage" || e.kind === "paint" || e.kind === "atlas") ? !0 : Qe.test(e.glsl) || Qe.test(e.helpers ?? "");
 }
-var nt = (e, t) => JSON.stringify(e) !== JSON.stringify(t);
-function rt(e) {
+var rt = (e, t) => JSON.stringify(e) !== JSON.stringify(t);
+function it(e) {
 	let t = {};
-	for (let e of Ye) t[e] = 0;
-	for (let n of Xe) Object.assign(t, { [n]: e[n] });
+	for (let e of Xe) t[e] = 0;
+	for (let n of Ze) Object.assign(t, { [n]: e[n] });
 	return t.vignette = {
 		...e.vignette,
 		amount: 0
@@ -1297,20 +1306,20 @@ function rt(e) {
 		amount: 0
 	}, t;
 }
-function it(e, t) {
-	let n = rt(t.normalizeParams({ processVersion: e.params.processVersion })), r = [];
+function at(e, t) {
+	let n = it(t.normalizeParams({ processVersion: e.params.processVersion })), r = [];
 	for (let i of Object.keys(n)) {
-		if (!nt(e.params[i], n[i])) continue;
+		if (!rt(e.params[i], n[i])) continue;
 		let a = t.summarize({ [i]: e.params[i] }), o = (a.length > 0 ? a : t.summarize({ [i]: n[i] }))[0]?.label;
 		o && !r.includes(o) && r.push(o);
 	}
 	let i = { ...e.bag };
 	for (let n of e.stages) {
-		if (n.id === "lut-tools.bake" || n.extensionId === "lut-tools" || t.isOfficial(n.extensionId) || !tt(n)) continue;
+		if (n.id === "lut-tools.bake" || n.extensionId === "lut-tools" || t.isOfficial(n.extensionId) || !nt(n)) continue;
 		let e = !1;
 		for (let t of [...n.uniforms, ...(n.passes ?? []).flatMap((e) => e.uniforms ?? [])]) {
 			let r = `${n.id}.${t.key}`;
-			r in i && nt(i[r], t.default) && (e = !0), i[r] = t.default;
+			r in i && rt(i[r], t.default) && (e = !0), i[r] = t.default;
 		}
 		for (let t of n.textures ?? []) if (t.kind === "coverage" || t.kind === "paint") {
 			let r = `${n.id}.${t.key}`;
@@ -1340,13 +1349,13 @@ function it(e, t) {
 		leftOut: r
 	};
 }
-function at(e, t) {
+function ot(e, t) {
 	return {
 		cellsX: Math.max(1, Math.floor(e / 3)),
 		cellsY: Math.max(1, Math.floor(t / 3))
 	};
 }
-function ot(e, t, n) {
+function st(e, t, n) {
 	return {
 		[W("bake")]: 1,
 		[W("gridSize")]: e,
@@ -1355,7 +1364,7 @@ function ot(e, t, n) {
 		[W("gridTop")]: G
 	};
 }
-function st(e, t) {
+function ct(e, t) {
 	let n = G / (t - 1);
 	return [
 		e % t * n,
@@ -1363,7 +1372,7 @@ function st(e, t) {
 		Math.floor(e / (t * t)) * n
 	];
 }
-function ct(e, t, n) {
+function lt(e, t, n) {
 	let r = new Float64Array(3 * t.cellsX * t.cellsY);
 	for (let i = 0; i < t.cellsY; i++) {
 		let a = Math.floor((i + .5) * e.height / t.cellsY), o = n ? e.height - 1 - a : a;
@@ -1374,7 +1383,7 @@ function ct(e, t, n) {
 	}
 	return r;
 }
-function lt(e, t) {
+function ut(e, t) {
 	let [n, r, i, a, o, s, c, l, u] = e, d = n * (o * u - s * l) - r * (a * u - s * c) + i * (a * l - o * c);
 	if (!Number.isFinite(d) || Math.abs(d) < 1e-300) return null;
 	let f = 1 / d;
@@ -1384,13 +1393,13 @@ function lt(e, t) {
 		(n * (o * t[2] - t[1] * l) - r * (a * t[2] - t[1] * c) + t[0] * (a * l - o * c)) * f
 	];
 }
-var ut = (e) => e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
-function dt(e, t, n, r) {
+var dt = (e) => e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+function ft(e, t, n, r) {
 	let i = [...r], a = O(e, t, i), o = [
 		a.value[0] - n[0],
 		a.value[1] - n[1],
 		a.value[2] - n[2]
-	], s = ut(o), c = 1e-9;
+	], s = dt(o), c = 1e-9;
 	for (let r = 0; r < 60 && s > 1e-16; r++) {
 		let r = a.jac, l = Array(9), u = [
 			0,
@@ -1403,7 +1412,7 @@ function dt(e, t, n, r) {
 		}
 		let d = !1;
 		for (let r = 0; r < 12 && !d; r++) {
-			let r = lt(l.map((e, t) => t % 4 == 0 ? e + c * (e + 1e-12) : e), u);
+			let r = ut(l.map((e, t) => t % 4 == 0 ? e + c * (e + 1e-12) : e), u);
 			if (r) {
 				let l = [
 					0,
@@ -1413,7 +1422,7 @@ function dt(e, t, n, r) {
 					u.value[0] - n[0],
 					u.value[1] - n[1],
 					u.value[2] - n[2]
-				], p = ut(f);
+				], p = dt(f);
 				if (p < s) {
 					i = l, a = u, o = f, s = p, c = Math.max(c * .1, 1e-12), d = !0;
 					continue;
@@ -1428,7 +1437,7 @@ function dt(e, t, n, r) {
 		residual: Math.sqrt(s)
 	};
 }
-async function ft(e, t, n, r) {
+async function pt(e, t, n, r) {
 	let i = new Float64Array(3 * n ** 3), a = 0, o = 1 / G;
 	for (let s = 0; s < n; s++) {
 		for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
@@ -1436,7 +1445,7 @@ async function ft(e, t, n, r) {
 				c / (n - 1),
 				r / (n - 1),
 				s / (n - 1)
-			], { t: u, residual: d } = dt(e, n, l, [
+			], { t: u, residual: d } = ft(e, n, l, [
 				l[0] * o,
 				l[1] * o,
 				l[2] * o
@@ -1463,45 +1472,45 @@ async function ft(e, t, n, r) {
 		worstResidual: a
 	};
 }
-async function pt(e, t, n, r, i, a, o) {
+async function mt(e, t, n, r, i, a, o) {
 	let s = r ** 3, c = i.cellsX * i.cellsY, l = new Float64Array(3 * s);
 	for (let u = 0; u < s; u += c) {
 		let d = await e(t, {
 			...n,
-			...ot(r, i, u)
+			...st(r, i, u)
 		});
 		if (!d) throw Error("the photo couldn't be rendered");
-		let f = ct(d, i, a);
+		let f = lt(d, i, a);
 		l.set(f.subarray(0, 3 * Math.min(c, s - u)), 3 * u), o();
 	}
 	return l;
 }
-function mt(e, t, n) {
+function ht(e, t, n) {
 	let r = (r) => {
-		let i = ct(e, t, r), a = 0, o = Math.min(t.cellsX * t.cellsY, n ** 3);
+		let i = lt(e, t, r), a = 0, o = Math.min(t.cellsX * t.cellsY, n ** 3);
 		for (let e = 0; e < o; e++) {
-			let t = st(e, n);
+			let t = ct(e, n);
 			for (let n = 0; n < 3; n++) a += (i[3 * e + n] - t[n]) ** 2;
 		}
 		return a;
 	};
 	return r(!0) < r(!1);
 }
-async function ht(e, t, n, r) {
+async function gt(e, t, n, r) {
 	let i = await n(e.plain.params, {
 		...e.plain.bag,
-		...ot(t, {
+		...st(t, {
 			cellsX: 1,
 			cellsY: 1
 		}, 0)
 	});
 	if (!i) throw Error("the photo couldn't be rendered");
-	let a = at(i.width, i.height), o = await n(e.plain.params, {
+	let a = ot(i.width, i.height), o = await n(e.plain.params, {
 		...e.plain.bag,
-		...ot(t, a, 0)
+		...st(t, a, 0)
 	});
 	if (!o) throw Error("the photo couldn't be rendered");
-	let s = mt(o, a, t), c = Math.ceil(t ** 3 / (a.cellsX * a.cellsY)), l = 0, u = () => r(.6 * ++l / (2 * c)), d = await ft(await pt(n, e.plain.params, e.plain.bag, t, a, s, u), await pt(n, e.edit.params, e.edit.bag, t, a, s, u), t, (e) => r(.6 + .4 * e));
+	let s = ht(o, a, t), c = Math.ceil(t ** 3 / (a.cellsX * a.cellsY)), l = 0, u = () => r(.6 * ++l / (2 * c)), d = await pt(await mt(n, e.plain.params, e.plain.bag, t, a, s, u), await mt(n, e.edit.params, e.edit.bag, t, a, s, u), t, (e) => r(.6 + .4 * e));
 	return {
 		table: d.table,
 		leftOut: e.leftOut,
@@ -1524,7 +1533,7 @@ var K = {
 	predictor: 317,
 	tileWidth: 322,
 	sampleFormat: 339
-}, gt = {
+}, _t = {
 	1: 1,
 	2: 1,
 	3: 2,
@@ -1538,10 +1547,10 @@ var K = {
 	11: 4,
 	12: 8
 };
-function _t(e) {
+function vt(e) {
 	return e[0] === 73 && e[1] === 73 && e[2] === 42 && e[3] === 0 || e[0] === 77 && e[1] === 77 && e[2] === 0 && e[3] === 42;
 }
-function vt(e, t) {
+function yt(e, t) {
 	let n = /* @__PURE__ */ new Int32Array(4096), r = /* @__PURE__ */ new Uint8Array(4096), i = /* @__PURE__ */ new Uint16Array(4096), a = /* @__PURE__ */ new Uint8Array(4096);
 	for (let e = 0; e < 256; e++) n[e] = -1, r[e] = e, i[e] = 1, a[e] = e;
 	let o = new Uint8Array(Math.max(t, 1)), s = 0, c = 0, l = 9, u = 258, d = -1, f = e.length * 8, p = () => {
@@ -1580,7 +1589,7 @@ function vt(e, t) {
 	}
 	return o.subarray(0, s);
 }
-function yt(e, t) {
+function bt(e, t) {
 	let n = new Uint8Array(t), r = 0, i = 0;
 	for (; i < e.length && r < t;) {
 		let a = e[i++] << 24 >> 24;
@@ -1592,15 +1601,15 @@ function yt(e, t) {
 	}
 	return n;
 }
-async function bt(e) {
-	if (!_t(e)) throw Error("it isn't a TIFF file");
+async function xt(e) {
+	if (!vt(e)) throw Error("it isn't a TIFF file");
 	let t = new DataView(e.buffer, e.byteOffset, e.byteLength), n = e[0] === 73, r = (e) => t.getUint16(e, n), i = (e) => t.getUint32(e, n), a = i(4);
 	if (a + 2 > e.length) throw Error("the file is cut short");
 	let o = r(a), s = /* @__PURE__ */ new Map();
 	for (let t = 0; t < o; t++) {
 		let n = a + 2 + 12 * t;
 		if (n + 12 > e.length) throw Error("the file is cut short");
-		let o = r(n), c = r(n + 2), l = i(n + 4), u = gt[c] ?? 0;
+		let o = r(n), c = r(n + 2), l = i(n + 4), u = _t[c] ?? 0;
 		if (c !== 3 && c !== 4) continue;
 		let d = u * l <= 4 ? n + 8 : i(n + 8);
 		if (d + u * l > e.length) throw Error("the file is cut short");
@@ -1630,13 +1639,13 @@ async function bt(e) {
 		if (v[t] + y[t] > e.length) throw Error("a strip runs past the end of the file");
 		let i = e.subarray(v[t], v[t] + y[t]), a;
 		if (m === 1) a = i;
-		else if (m === 5) a = vt(i, r);
+		else if (m === 5) a = yt(i, r);
 		else if (m === 8 || m === 32946) try {
 			a = await ve(i);
 		} catch {
 			throw Error("its Deflate data is damaged");
 		}
-		else if (m === 32773) a = yt(i, r);
+		else if (m === 32773) a = bt(i, r);
 		else throw Error(`its compression (${m}) isn't supported`);
 		if (a.length < r) throw Error("a strip is cut short");
 		C.set(a.subarray(0, r), t * b * S);
@@ -1672,7 +1681,7 @@ async function bt(e) {
 }
 //#endregion
 //#region src/read-file.ts
-var xt = [
+var St = [
 	".cube",
 	".png",
 	".tif",
@@ -1680,24 +1689,24 @@ var xt = [
 	".jpg",
 	".jpeg"
 ];
-function St(e) {
+function Ct(e) {
 	let t = e.toLowerCase();
-	return xt.some((e) => t.endsWith(e));
+	return St.some((e) => t.endsWith(e));
 }
-var Ct = (e) => e[0] === 255 && e[1] === 216 && e[2] === 255;
-function wt(e) {
+var wt = (e) => e[0] === 255 && e[1] === 216 && e[2] === 255;
+function Tt(e) {
 	let t = e.split(/[\\/]/).pop() ?? e, n = t.lastIndexOf(".");
 	return n > 0 ? t.slice(0, n) : t;
 }
-async function Tt(e) {
+async function Et(e) {
 	let t = await crypto.subtle.digest("SHA-256", e);
 	return [...new Uint8Array(t)].map((e) => e.toString(16).padStart(2, "0")).join("");
 }
-function Et(e) {
+function Dt(e) {
 	return e === null || e.data.every(Number.isFinite);
 }
-async function Dt(e, t, n) {
-	let r = wt(e), i = [], a, o;
+async function Ot(e, t, n) {
+	let r = Tt(e), i = [], a, o;
 	if (e.toLowerCase().endsWith(".cube")) {
 		let e;
 		try {
@@ -1715,8 +1724,8 @@ async function Dt(e, t, n) {
 		let e;
 		try {
 			if (Te(t)) e = await Ee(t);
-			else if (_t(t)) e = await bt(t);
-			else if (Ct(t)) e = await n(t);
+			else if (vt(t)) e = await xt(t);
+			else if (wt(t)) e = await n(t);
 			else return {
 				ok: !1,
 				error: "The file isn't a .cube LUT or a PNG, TIFF or JPEG HaldCLUT"
@@ -1731,7 +1740,7 @@ async function Dt(e, t, n) {
 		if (!s.ok) return s;
 		a = s.lut, o = "hald", s.level * s.level > 65 && i.push(`Level ${s.level} is resampled to 65 nodes an axis.`);
 	}
-	return !Et(a.shaper) || !Et(a.cube) ? {
+	return !Dt(a.shaper) || !Dt(a.cube) ? {
 		ok: !1,
 		error: "The table holds values that aren't numbers"
 	} : (a.cube && a.cube.size > 65 && (i.push(`Its ${a.cube.size}-node table is resampled to 65 nodes an axis.`), a = {
@@ -1741,11 +1750,11 @@ async function Dt(e, t, n) {
 		ok: !0,
 		lut: a,
 		format: o,
-		hash: await Tt(t),
+		hash: await Et(t),
 		notes: i
 	});
 }
-var Ot = async (e) => {
+var kt = async (e) => {
 	let t = await createImageBitmap(new Blob([e], { type: "image/jpeg" }), {
 		colorSpaceConversion: "none",
 		premultiplyAlpha: "none"
@@ -1760,11 +1769,11 @@ var Ot = async (e) => {
 		data: a,
 		scale: 255
 	};
-}, kt = (e) => e === "core" || e.startsWith("core.") || e === "safelight" || e.startsWith("safelight.");
-async function At(e, t, n, r, i) {
+}, At = (e) => e === "core" || e.startsWith("core.") || e === "safelight" || e.startsWith("safelight.");
+async function jt(e, t, n, r, i) {
 	let a = e.stores.useDevelopStore.getState();
 	if (a.photoId !== t.id) throw Error("the photo isn't open in Develop");
-	let o = await ht(it({
+	let o = await gt(at({
 		params: a.params,
 		bag: a.paramBag,
 		stages: n,
@@ -1772,7 +1781,7 @@ async function At(e, t, n, r, i) {
 	}, {
 		normalizeParams: (t) => e.develop.normalizeParams(t),
 		summarize: (t) => e.presets.summarize(t),
-		isOfficial: kt
+		isOfficial: At
 	}), r.size, (n, r) => e.develop.renderPhotoFloatFrame(t.id, n, {
 		paramBag: r,
 		point: "pre-output",
@@ -1780,7 +1789,7 @@ async function At(e, t, n, r, i) {
 			encoding: "perceptual",
 			primaries: "rec709"
 		}
-	}), i), s = `${wt(t.filename)} look`;
+	}), i), s = `${Tt(t.filename)} look`;
 	return {
 		...await Ae(o.table, r, s, o.leftOut),
 		leftOut: o.leftOut
@@ -1789,7 +1798,7 @@ async function At(e, t, n, r, i) {
 //#endregion
 //#region src/rt.ts
 var q, J;
-function jt(e) {
+function Mt(e) {
 	J = e, q = e.react;
 }
 //#endregion
@@ -1801,12 +1810,12 @@ var Y = "lut-tools", X = {
 	note: `${Y}-note`,
 	warning: `${Y}-warning`,
 	name: `${Y}-name`
-}, Mt = "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;";
-function Nt(e) {
+}, Nt = "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;";
+function Pt(e) {
 	return `
 :where(.${X.toolbar}) { margin-bottom: 0.5rem; display: flex; gap: 0.25rem; }
 :where(.${X.search}) { margin-bottom: 0.5rem; }
-:where(.${X.name}) { min-width: 0; font-size: ${e.textSm}; color: ${e.textPrimary}; ${Mt} }
+:where(.${X.name}) { min-width: 0; font-size: ${e.textSm}; color: ${e.textPrimary}; ${Nt} }
 :where(.${X.empty}) { font-size: ${e.textXs}; color: ${e.textMuted}; }
 :where(.${X.note}) { font-size: ${e.textXs}; line-height: 1.375; color: ${e.textMuted}; }
 :where(.${X.warning}) { border-radius: 0.25rem; background-color: ${e.surface2}; padding: 0.375rem 0.5rem; font-size: ${e.textXs}; line-height: 1.375; color: ${e.textSecondary}; }
@@ -1814,10 +1823,10 @@ function Nt(e) {
 }
 //#endregion
 //#region src/Panel.tsx
-function Pt(e) {
+function Ft(e) {
 	return q.useSyncExternalStore(e.subscribe, e.revision);
 }
-function Ft(e, t) {
+function It(e, t) {
 	if (e.key === 0) return { kind: "none" };
 	let n = t.byKey(e.key);
 	return n && n.sig === e.sig ? {
@@ -1828,7 +1837,7 @@ function Ft(e, t) {
 		name: e.name
 	};
 }
-function It(e, t) {
+function Lt(e, t) {
 	let n = Le(e.key, e.sig, e.layout, e.name, {
 		strength: t,
 		inEnc: e.inEnc,
@@ -1836,11 +1845,11 @@ function It(e, t) {
 	});
 	return delete n[B], n;
 }
-var Lt = e.map((e) => ({
+var Rt = e.map((e) => ({
 	value: String(e.id),
 	label: e.label
 }));
-function Rt(e, t) {
+function zt(e, t) {
 	let n = t.trim().toLowerCase(), r = n ? e.filter((e) => e.name.toLowerCase().includes(n) || e.folder.toLowerCase().includes(n)) : e, i = /* @__PURE__ */ new Map();
 	for (let e of r) {
 		let t = i.get(e.folder);
@@ -1851,7 +1860,7 @@ function Rt(e, t) {
 		items: t
 	}));
 }
-async function zt(e) {
+async function Bt(e) {
 	if (e.refused.length === 0 && e.notes.length === 0) return;
 	let t = [];
 	e.added.length > 0 && t.push(`Added ${e.added.length} LUT${e.added.length === 1 ? "" : "s"}.`);
@@ -1866,7 +1875,7 @@ async function zt(e) {
 		message: t.join("\n")
 	});
 }
-function Bt(e, t, n) {
+function Vt(e, t, n) {
 	let r = J.stores.useDevelopStore((e) => e.photoId), { inEnc: i, outEnc: a } = t.settings, o = n.kind === "applied" ? n.entry.id : null, s = q.useRef(null);
 	q.useEffect(() => {
 		let n = s.current;
@@ -1885,78 +1894,83 @@ function Bt(e, t, n) {
 		o
 	]);
 }
-function Vt({ library: e, look: n, state: r }) {
-	Bt(e, n, r);
-	let { Select: i, Button: a, Field: o, Stack: s, Row: c } = J.ui, { Slider: l } = J.components, u = J.develop.useParamScope(), d = (e, t) => {
-		u.setParams(ze(n.key, e)), t && u.commit(t);
-	}, f = (e, r) => {
-		let i = Number(r);
-		t(i) && d({
-			...n.settings,
-			[e]: i
-		}, "LUT encoding");
+function Ht({ library: n, look: r, state: i }) {
+	Vt(n, r, i);
+	let { Select: a, Button: o, Field: s, Stack: c, Row: l } = J.ui, { Slider: u } = J.components, d = J.develop.useParamScope(), f = (e, t) => {
+		d.setParams(ze(r.key, e)), t && d.commit(t.label, { detail: t.detail });
+	}, p = (n, i) => {
+		let a = Number(i);
+		if (!t(a)) return;
+		let o = n === "inEnc" ? "Input" : "Output";
+		f({
+			...r.settings,
+			[n]: a
+		}, {
+			label: "LUT encoding",
+			detail: `${o} ${e[a].label}`
+		});
 	};
-	return r.kind === "none" ? /* @__PURE__ */ q.createElement("p", { className: X.note }, "No LUT on this photo.") : /* @__PURE__ */ q.createElement(s, { gap: 6 }, r.kind === "missing" ? /* @__PURE__ */ q.createElement("div", {
+	return i.kind === "none" ? /* @__PURE__ */ q.createElement("p", { className: X.note }, "No LUT on this photo.") : /* @__PURE__ */ q.createElement(c, { gap: 6 }, i.kind === "missing" ? /* @__PURE__ */ q.createElement("div", {
 		className: X.warning,
 		role: "status"
-	}, r.name ? `“${r.name}”` : "This photo's LUT", " isn't in the LUT library, so the photo is drawn without it.") : null, /* @__PURE__ */ q.createElement(c, {
+	}, i.name ? `“${i.name}”` : "This photo's LUT", " isn't in the LUT library, so the photo is drawn without it.") : null, /* @__PURE__ */ q.createElement(l, {
 		gap: 6,
 		justify: "space-between"
-	}, /* @__PURE__ */ q.createElement("span", { className: X.name }, r.kind === "applied" ? r.entry.name : r.name ?? "Missing LUT"), /* @__PURE__ */ q.createElement(a, {
+	}, /* @__PURE__ */ q.createElement("span", { className: X.name }, i.kind === "applied" ? i.entry.name : i.name ?? "Missing LUT"), /* @__PURE__ */ q.createElement(o, {
 		size: "sm",
 		variant: "ghost",
 		onClick: () => {
-			u.setParams(Re()), u.commit("Remove LUT");
+			d.setParams(Re()), d.commit("Remove LUT", { detail: (i.kind === "applied" ? i.entry.name : i.kind === "missing" ? i.name : null) ?? void 0 });
 		}
-	}, "Remove")), /* @__PURE__ */ q.createElement(l, {
+	}, "Remove")), /* @__PURE__ */ q.createElement(u, {
 		label: "Strength",
-		value: Math.round(n.settings.strength * 100),
+		value: Math.round(r.settings.strength * 100),
 		min: 0,
 		max: 100,
 		step: 1,
 		defaultValue: 100,
-		onChange: (e) => d({
-			...n.settings,
+		onChange: (e) => f({
+			...r.settings,
 			strength: e / 100
 		}, null),
-		onCommit: () => u.commit("LUT strength")
-	}), /* @__PURE__ */ q.createElement(o, { label: "Input" }, /* @__PURE__ */ q.createElement(i, {
+		onCommit: () => d.commit("LUT strength", { detail: `Strength ${Math.round(r.settings.strength * 100)}%` })
+	}), /* @__PURE__ */ q.createElement(s, { label: "Input" }, /* @__PURE__ */ q.createElement(a, {
 		title: "The encoding the LUT expects. Most looks and film simulations expect sRGB.",
 		ariaLabel: "LUT input encoding",
-		value: String(n.settings.inEnc),
-		options: Lt,
-		onChange: (e) => f("inEnc", e)
-	})), /* @__PURE__ */ q.createElement(o, { label: "Output" }, /* @__PURE__ */ q.createElement(i, {
+		value: String(r.settings.inEnc),
+		options: Rt,
+		onChange: (e) => p("inEnc", e)
+	})), /* @__PURE__ */ q.createElement(s, { label: "Output" }, /* @__PURE__ */ q.createElement(a, {
 		title: "The encoding the LUT produces.",
 		ariaLabel: "LUT output encoding",
-		value: String(n.settings.outEnc),
-		options: Lt,
-		onChange: (e) => f("outEnc", e)
+		value: String(r.settings.outEnc),
+		options: Rt,
+		onChange: (e) => p("outEnc", e)
 	})));
 }
-var Ht = "data-lut-folder";
-function Ut(e, t) {
+var Ut = "data-lut-folder";
+function Wt(e, t) {
 	if (!(t instanceof Element)) return null;
 	let n = t.closest("[aria-expanded]");
-	return !n || !e.contains(n) ? null : n.querySelector(`[${Ht}]`)?.getAttribute(Ht) ?? null;
+	return !n || !e.contains(n) ? null : n.querySelector(`[${Ut}]`)?.getAttribute(Ut) ?? null;
 }
-var Wt = { flex: 1 }, Gt = "Add .cube files or HaldCLUT images. Adding a missing LUT's file again brings it back.";
-function Kt({ library: e, look: t, current: n }) {
-	Pt(e);
+var Gt = { flex: 1 }, Kt = "Add .cube files or HaldCLUT images. Adding a missing LUT's file again brings it back.";
+function qt({ library: e, look: t, current: n }) {
+	Ft(e);
 	let { Button: r, TextInput: i, List: a, ListRow: o, ListGroup: s } = J.ui, { ContextMenu: c } = J.components, l = J.develop.useParamScope(), [u, d] = q.useState(""), [f, p] = q.useState(/* @__PURE__ */ new Set()), [m, h] = q.useState(null), [g, _] = q.useState(null), [v, y] = q.useState(null), b = q.useRef(null), x = q.useRef(null);
 	q.useEffect(() => (x.current?.setAttribute("webkitdirectory", ""), () => J.develop.setViewValues(null)), []);
 	let S = J.catalog.useActivePhoto()?.id;
 	q.useEffect(() => () => J.develop.setViewValues(null), [S]);
-	let C = t.key === 0 ? 1 : t.settings.strength, w = (e) => J.develop.setViewValues(e ? It(e, C) : null), T = (e) => {
+	let C = t.key === 0 ? 1 : t.settings.strength, w = (e) => J.develop.setViewValues(e ? Lt(e, C) : null), T = (e) => {
 		w(null), l.setParams(Le(e.key, e.sig, e.layout, e.name, {
 			strength: t.key === 0 ? 1 : t.settings.strength || 1,
 			inEnc: e.inEnc,
 			outEnc: e.outEnc
-		})), l.commit("LUT");
+		})), l.commit("LUT", { detail: e.name });
 	}, E = async (t) => {
-		let n = [...t?.files ?? []].filter((e) => St(e.name));
+		let n = [...t?.files ?? []].filter((e) => Ct(e.name));
 		if (t && (t.value = ""), n.length !== 0) try {
-			await zt(await e.add(n.map((e) => ({
+			await Bt(await e.add(n.map((e) => ({
 				path: e.webkitRelativePath || e.name,
 				bytes: async () => new Uint8Array(await e.arrayBuffer())
 			})), (e, t) => y(e < t ? `Adding ${e + 1} of ${t}…` : null)));
@@ -1970,7 +1984,7 @@ function Kt({ library: e, look: t, current: n }) {
 			confirmLabel: "Remove",
 			variant: "danger"
 		}) && await e.remove(t.map((e) => e.id));
-	}, ee = Rt(e.entries(), u), O = (t) => /* @__PURE__ */ q.createElement(o, {
+	}, ee = zt(e.entries(), u), O = (t) => /* @__PURE__ */ q.createElement(o, {
 		key: t.id,
 		label: t.name,
 		title: t.folder ? `${t.folder}/${t.name}` : t.name,
@@ -1993,15 +2007,15 @@ function Kt({ library: e, look: t, current: n }) {
 	return /* @__PURE__ */ q.createElement("div", null, /* @__PURE__ */ q.createElement("div", { className: X.toolbar }, /* @__PURE__ */ q.createElement(r, {
 		variant: "secondary",
 		size: "sm",
-		style: Wt,
-		title: Gt,
+		style: Gt,
+		title: Kt,
 		disabled: v !== null,
 		onClick: () => b.current?.click()
 	}, "Add files…"), /* @__PURE__ */ q.createElement(r, {
 		variant: "secondary",
 		size: "sm",
-		style: Wt,
-		title: Gt,
+		style: Gt,
+		title: Kt,
 		disabled: v !== null,
 		onClick: () => x.current?.click()
 	}, "Add folder…")), v ? /* @__PURE__ */ q.createElement("p", {
@@ -2029,7 +2043,7 @@ function Kt({ library: e, look: t, current: n }) {
 	}), ee.length === 0 ? /* @__PURE__ */ q.createElement("p", { className: X.empty }, "No LUT matches.") : null, /* @__PURE__ */ q.createElement("div", {
 		onMouseLeave: () => w(null),
 		onContextMenu: (e) => {
-			let t = Ut(e.currentTarget, e.target);
+			let t = Wt(e.currentTarget, e.target);
 			t !== null && (e.preventDefault(), _({
 				x: e.clientX,
 				y: e.clientY,
@@ -2045,7 +2059,7 @@ function Kt({ library: e, look: t, current: n }) {
 			let r = new Set(n);
 			return t ? r.delete(e) : r.add(e), r;
 		})
-	}, t.map(O))))), /* @__PURE__ */ q.createElement(qt, {
+	}, t.map(O))))), /* @__PURE__ */ q.createElement(Jt, {
 		count: e.entries().length,
 		usage: e.usage()
 	})), g ? /* @__PURE__ */ q.createElement(c, {
@@ -2073,7 +2087,7 @@ function Kt({ library: e, look: t, current: n }) {
 		}]
 	}) : null);
 }
-function qt({ count: e, usage: t }) {
+function Jt({ count: e, usage: t }) {
 	let { ProgressBar: n, Stack: r } = J.ui, i = Math.min(100, Math.ceil(t * 100));
 	return /* @__PURE__ */ q.createElement(r, { gap: 4 }, /* @__PURE__ */ q.createElement("p", {
 		className: X.note,
@@ -2083,7 +2097,7 @@ function qt({ count: e, usage: t }) {
 		role: "status"
 	}, t >= 1 ? "The library is full." : "The library is nearly full.") : null);
 }
-function Jt() {
+function Yt() {
 	let { Select: e, Button: t, Stack: n, ProgressBar: r } = J.ui, i = J.catalog.useActivePhoto(), a = J.registry.use((e) => e.processingStages), [o, s] = q.useState("cube-33"), [c, l] = q.useState(null), [u, d] = q.useState(null), f = u && u.photoId === i?.id ? u.text : null, p = async () => {
 		if (!i) return;
 		let e = (e) => d({
@@ -2092,7 +2106,7 @@ function Jt() {
 		});
 		d(null), l(0);
 		try {
-			let t = await At(J, i, Object.values(a), Oe(o), l);
+			let t = await jt(J, i, Object.values(a), Oe(o), l);
 			je(t.blob, t.fileName), e(t.leftOut.length > 0 ? `Saved ${t.fileName}. A LUT can only hold colour and tone, so it leaves out: ${t.leftOut.join(", ")}.` : `Saved ${t.fileName}.`);
 		} catch (t) {
 			e(`The look couldn't be exported: ${t instanceof Error ? t.message : String(t)}.`);
@@ -2120,23 +2134,23 @@ function Jt() {
 		role: "status"
 	}, f) : null);
 }
-function Yt({ library: e }) {
-	Pt(e);
-	let { Section: t, Stack: n } = J.ui, r = J.develop.useParamScope(), i = Ve((e) => r.getParam(e)), a = Ft(i, e);
-	return /* @__PURE__ */ q.createElement("div", { style: { padding: 12 } }, /* @__PURE__ */ q.createElement(n, { gap: 10 }, /* @__PURE__ */ q.createElement(Vt, {
+function Xt({ library: e }) {
+	Ft(e);
+	let { Section: t, Stack: n } = J.ui, r = J.develop.useParamScope(), i = Ve((e) => r.getParam(e)), a = It(i, e);
+	return /* @__PURE__ */ q.createElement("div", { style: { padding: 12 } }, /* @__PURE__ */ q.createElement(n, { gap: 10 }, /* @__PURE__ */ q.createElement(Ht, {
 		library: e,
 		look: i,
 		state: a
-	}), /* @__PURE__ */ q.createElement(t, { title: "Library" }, /* @__PURE__ */ q.createElement(Kt, {
+	}), /* @__PURE__ */ q.createElement(t, { title: "Library" }, /* @__PURE__ */ q.createElement(qt, {
 		library: e,
 		look: i,
 		current: a.kind === "applied" ? a.entry : null
-	})), /* @__PURE__ */ q.createElement(t, { title: "Export" }, /* @__PURE__ */ q.createElement(Jt, null))));
+	})), /* @__PURE__ */ q.createElement(t, { title: "Export" }, /* @__PURE__ */ q.createElement(Yt, null))));
 }
 //#endregion
 //#region src/prepare.ts
-async function Xt(e, t, n) {
-	let r = await Dt(e, t, n);
+async function Zt(e, t, n) {
+	let r = await Ot(e, t, n);
 	if (!r.ok) return r;
 	let a = p(r.lut, i(r.hash));
 	return {
@@ -2151,17 +2165,17 @@ async function Xt(e, t, n) {
 		notes: r.notes
 	};
 }
-var Zt = 12, Qt = () => new Promise((e) => {
+var Qt = 12, $t = () => new Promise((e) => {
 	let t = new MessageChannel();
 	t.port1.onmessage = () => {
 		t.port1.close(), e();
 	}, t.port2.postMessage(null);
 });
-function $t(e) {
+function en(e) {
 	let t = performance.now();
-	return async (n, r) => (performance.now() - t > Zt && (await Qt(), t = performance.now()), Xt(n, r, e));
+	return async (n, r) => (performance.now() - t > Qt && (await $t(), t = performance.now()), Zt(n, r, e));
 }
-function en(e, t) {
+function tn(e, t) {
 	let n = null, r = !1, i = 0, a = /* @__PURE__ */ new Map();
 	function o() {
 		r = !0, n?.terminate(), n = null;
@@ -2200,54 +2214,54 @@ function en(e, t) {
 }
 //#endregion
 //#region src/prepare-worker.ts?worker&inline
-var tn = "(function(){function e(e){return parseInt(e.slice(0,8),16)&2147483647||1}function t(e){let t=new Uint8Array(new Float32Array(e).buffer),n=2166136261;for(let e of t)n=Math.imul(n^e,16777619);return n>>>0}function n(e){return t([e.kind,e.n3,e.n1,...e.lo3,...e.hi3,...e.lo1,...e.hi1,...e.range3,...e.range1])&2147483647}function r(e){let t=1/0,n=-1/0;for(let r of e.data)r<t&&(t=r),r>n&&(n=r);return n-t>1e-9?[t,n]:[t,t+1]}let i=(e,t)=>Math.min(65535,Math.max(0,Math.round((e-t[0])/(t[1]-t[0])*65535))),a=e=>e.kind&1?3*(e.n1-1):0,o=e=>e.kind&2?2*e.n3**3:0;function s(e,t){let s=[0,1],c={kind:+!!e.shaper|(e.cube?2:0),n3:e.cube?.size??2,n1:e.shaper?.size??2,lo3:e.cube?[...e.cube.lo]:[0,0,0],hi3:e.cube?[...e.cube.hi]:[1,1,1],lo1:e.shaper?[...e.shaper.lo]:[0,0,0],hi1:e.shaper?[...e.shaper.hi]:[1,1,1],range3:e.cube?r(e.cube):s,range1:e.shaper?r(e.shaper):s},l=new Uint8Array(4*(a(c)+o(c))),u=0;if(e.shaper){let t=c.n1,n=e.shaper.data;for(let e=0;e<3;e++)for(let r=0;r<t-1;r++){let t=i(n[3*r+e],c.range1),a=i(n[3*(r+1)+e],c.range1);l[u]=t>>8,l[u+1]=t&255,l[u+2]=a>>8,l[u+3]=a&255,u+=4}}if(e.cube){let t=e.cube.data;for(let e=0;e<t.length;e+=3){for(let n=0;n<3;n++){let r=i(t[e+n],c.range3);l[u+n]=r>>8,l[u+4+n]=r&255}u+=8}}return{key:t,layout:c,sig:n(c),texels:l}}let c=(e,t,n)=>e<t?t:e>n?n:e;function l(e){let[t,n,r]=e;return t>=n?n>=r?[0,1,2]:t>=r?[0,2,1]:[2,0,1]:r>=n?[2,1,0]:r>=t?[1,2,0]:[1,0,2]}function u(e,t,n,r=1){let i=t-1,a=[0,0,0],o=[0,0,0],s=[0,0,0];for(let e=0;e<3;e++){s[e]=c(n[e],0,1);let r=s[e]*i;a[e]=Math.min(Math.floor(r),t-2),o[e]=r-a[e]}let u=l(o),d=[a[0],a[1],a[2]],f=e=>3*(e[0]+t*(e[1]+t*e[2])),p=f(d),m=[e[p],e[p+1],e[p+2]],h=Array(9).fill(0);for(let t of u){d[t]+=1;let n=f(d);for(let r=0;r<3;r++){let a=e[n+r]-e[p+r];m[r]+=o[t]*a,h[3*t+r]=a*i}p=n}for(let e=0;e<3;e++){let t=n[e]-s[e];if(t!==0)for(let n=0;n<3;n++)m[n]+=h[3*e+n]*t}if(r!==1){for(let e=0;e<3;e++)m[e]/=r;for(let e=0;e<9;e++)h[e]/=r}return{value:m,jac:h}}function d(e,t){let n=[0,0,0];for(let r=0;r<3;r++)n[r]=(t[r]-e.lo[r])/(e.hi[r]-e.lo[r]);return u(e.data,e.size,n).value}function f(e,t,n=[0,0,0],r=[1,1,1]){let i=new Float64Array(e*e*e*3),a=(t,i)=>n[t]+(r[t]-n[t])*i/(e-1),o=0;for(let n=0;n<e;n++)for(let r=0;r<e;r++)for(let s=0;s<e;s++){let e=t(a(0,s),a(1,r),a(2,n));i[o++]=e[0],i[o++]=e[1],i[o++]=e[2]}return{size:e,lo:[...n],hi:[...r],data:i}}function p(e,t){return e.size===t?e:f(t,(t,n,r)=>d(e,[t,n,r]),e.lo,e.hi)}let m=e=>({ok:!1,error:e});function h(e,t,n){if(e.length!==3)return`${n} on line ${t} needs three numbers`;let r=e.map(Number);return r.every(Number.isFinite)?[r[0],r[1],r[2]]:`${n} on line ${t} isn't three numbers`}function g(e,t,n){if(e.length!==2)return`${n} on line ${t} needs two numbers`;let r=e.map(Number);return r.every(Number.isFinite)?r[0]<r[1]?[r[0],r[1]]:`${n} on line ${t} must run from a lower to a higher value`:`${n} on line ${t} isn't two numbers`}function _(e,t,n,r){let i=e.length===1?Number(e[0]):NaN;return!Number.isInteger(i)||i<2||i>r?`${n} on line ${t} must be a whole number from 2 to ${r}`:i}function v(e,t){let n=e.length,r=0,i=0;for(let a=0;a<n;a++)r+=e[a],i+=t[a];r/=n,i/=n;let a=0,o=0,s=0;for(let c=0;c<n;c++){let n=e[c]-r,l=t[c]-i;a+=n*l,o+=n*n,s+=l*l}return o>0&&s>0?a/Math.sqrt(o*s):0}function y(e,t){if(t<3)return!1;let n=t*t*t,r=new Float64Array(n),i=new Float64Array(n),a=new Float64Array(n),o=new Float64Array(n);for(let s=0;s<n;s++)r[s]=s%t,i[s]=Math.floor(s/(t*t)),a[s]=e[3*s],o[s]=e[3*s+2];let s=v(a,r)+v(o,i);return v(a,i)+v(o,r)>s+.5}function b(e,t){let n=new Float64Array(e.length);for(let r=0;r<t;r++)for(let i=0;i<t;i++)for(let a=0;a<t;a++){let o=3*(r+t*(i+t*a)),s=3*(a+t*(i+t*r));n[s]=e[o],n[s+1]=e[o+1],n[s+2]=e[o+2]}return n}function x(e,t){let n=null,r=null,i=null,a=null,o=null,s=null,c=null,l=/* @__PURE__ */ new Set,u=/* @__PURE__ */ new Float64Array,d=0,f=!1,p=e.replace(/^﻿/,``).split(/\\r\\n|\\r|\\n/);for(let e=0;e<p.length;e++){let t=e+1,v=p[e].trim();if(v.startsWith(`TITLE`)){if(f)return m(`TITLE on line ${t} comes after the table data`);if(l.has(`TITLE`))return m(`TITLE is given twice (line ${t})`);l.add(`TITLE`);let e=v.slice(5).trim(),r=/^\"([^\"]*)\"/.exec(e);n=(r?r[1]:e.split(`#`)[0]).trim();continue}let y=v.indexOf(`#`);if(y>=0&&(v=v.slice(0,y).trim()),v===``)continue;let b=v.split(/\\s+/),x=b[0];if(/^[-+.\\d]/.test(x)){if(!f){if(f=!0,r===null&&i===null)return m(`Table data starts on line ${t} before LUT_1D_SIZE or LUT_3D_SIZE`);u=new Float64Array(3*((r??0)+(i??0)**3))}let e=h(b,t,`The table entry`);if(typeof e==`string`)return m(e);if(d+3>u.length)return m(`The table has more entries than its size calls for (line ${t})`);u[d++]=e[0],u[d++]=e[1],u[d++]=e[2];continue}if(!/^[A-Z][A-Z0-9_]*$/.test(x))return m(`Line ${t} isn't a keyword or a table entry: \"${v.slice(0,40)}\"`);if(f)return m(`${x} on line ${t} comes after the table data`);if(l.has(x))return m(`${x} is given twice (line ${t})`);l.add(x);let S=b.slice(1);switch(x){case`LUT_1D_SIZE`:{let e=_(S,t,x,65536);if(typeof e==`string`)return m(e);r=e;break}case`LUT_3D_SIZE`:{let e=_(S,t,x,256);if(typeof e==`string`)return m(e);i=e;break}case`DOMAIN_MIN`:case`DOMAIN_MAX`:{let e=h(S,t,x);if(typeof e==`string`)return m(e);x===`DOMAIN_MIN`?a=e:o=e;break}case`LUT_1D_INPUT_RANGE`:case`LUT_3D_INPUT_RANGE`:{let e=g(S,t,x);if(typeof e==`string`)return m(e);x===`LUT_1D_INPUT_RANGE`?s=e:c=e;break}case`LUT_IN_VIDEO_RANGE`:case`LUT_OUT_VIDEO_RANGE`:return m(`${x} (line ${t}): video-range LUTs aren't supported`)}}if(r===null&&i===null)return m(`The file names no LUT_1D_SIZE or LUT_3D_SIZE`);if(s&&r===null)return m(`LUT_1D_INPUT_RANGE is given without a 1D table`);if(c&&i===null)return m(`LUT_3D_INPUT_RANGE is given without a 3D table`);let v=a??[0,0,0],x=o??[1,1,1];for(let e=0;e<3;e++)if(!(v[e]<x[e]))return m(`DOMAIN_MIN must be below DOMAIN_MAX in every channel`);let S=(r??0)+(i??0)**3,C=d/3;if(C!==S)return m(`The table has ${C} entries where its size${r&&i?`s call`:` calls`} for ${S}`);let w=(e,t,n,r)=>({size:e,lo:r?[r[0],r[0],r[0]]:[...v],hi:r?[r[1],r[1],r[1]]:[...x],data:u.slice(3*t,3*(t+n))}),T=r===null?null:w(r,0,r,s),E=i===null?null:w(i,r??0,i**3,c),D=`red-fastest`;return E&&y(E.data,E.size)&&(E={...E,data:b(E.data,E.size)},D=`blue-fastest`),{ok:!0,lut:{title:n||t,shaper:T,cube:E},axisOrder:D}}function S(e,t){if(e!==t)return null;for(let t=2;t<=16;t++)if(t**3===e)return t;return null}function C(e,t){let n=e.width*e.height,r=(e,n)=>Math.floor(e/t**n)%t,i=0;for(let t=0;t<3;t++)for(let a=0;a<3;a++){let o=0,s=0,c=0,l=0,u=0;for(let i=0;i<n;i++){let n=r(i,t),d=e.data[3*i+a];o+=n,s+=d,c+=n*n,l+=d*d,u+=n*d}let d=c-o*o/n,f=l-s*s/n;d>0&&f>0&&(i=Math.max(i,Math.abs((u-o*s/n)/Math.sqrt(d*f))))}return i}function w(e,t){let n=S(e.width,e.height);if(n===null)return{ok:!1,error:`A ${e.width} × ${e.height} image isn't a HaldCLUT: it must be square, 8 to 4096 pixels a side, a whole number cubed`};let r=n*n;for(let t=0;t<e.data.length;t++)if(!Number.isFinite(e.data[t]))return{ok:!1,error:`The image has pixels that aren't numbers`};if(C(e,r)<.3)return{ok:!1,error:`The image is the size of a HaldCLUT, but its pixels don't follow a HaldCLUT's colour grid`};let i;if(r<=65){let t=new Float64Array(e.data.length);for(let n=0;n<t.length;n++)t[n]=e.data[n]/e.scale;i={size:r,lo:[0,0,0],hi:[1,1,1],data:t}}else i=f(65,(t,n,i)=>u(e.data,r,[t,n,i],e.scale).value);return{ok:!0,lut:{title:t,shaper:null,cube:i},level:n}}async function T(e,t){let n=t.writable.getWriter(),r=n.write(e).then(()=>n.close()),i=t.readable.getReader(),a=[],o=0;for(;;){let{done:e,value:t}=await i.read();if(e)break;a.push(t),o+=t.length}await r;let s=new Uint8Array(o),c=0;for(let e of a)s.set(e,c),c+=e.length;return s}let E=e=>T(e,new DecompressionStream(`deflate`)),D=null;function O(e,t=0,n=e.length){if(!D){D=/* @__PURE__ */ new Uint32Array(256);for(let e=0;e<256;e++){let t=e;for(let e=0;e<8;e++)t=t&1?3988292384^t>>>1:t>>>1;D[e]=t>>>0}}let r=4294967295;for(let i=t;i<n;i++)r=D[(r^e[i])&255]^r>>>8;return(r^4294967295)>>>0}let k=[137,80,78,71,13,10,26,10],A={0:1,2:3,3:1,4:2,6:4},j=(e,t)=>(e[t]<<24|e[t+1]<<16|e[t+2]<<8|e[t+3])>>>0;function M(e,t,n){let r=e+t-n,i=Math.abs(r-e),a=Math.abs(r-t),o=Math.abs(r-n);return i<=a&&i<=o?e:a<=o?t:n}function N(e,t,n,r){let i=new Uint8Array(t*n);for(let a=0;a<t;a++){let t=e[a*(n+1)],o=a*(n+1)+1,s=a*n,c=s-n;for(let l=0;l<n;l++){let n=e[o+l],u=l>=r?i[s+l-r]:0,d=a>0?i[c+l]:0,f=l>=r&&a>0?i[c+l-r]:0;switch(t){case 0:i[s+l]=n;break;case 1:i[s+l]=n+u;break;case 2:i[s+l]=n+d;break;case 3:i[s+l]=n+(u+d>>1);break;case 4:i[s+l]=n+M(u,d,f);break;default:throw Error(`row ${a+1} has an unknown filter (${t})`)}}}return i}function P(e){return k.every((t,n)=>e[n]===t)}async function F(e){if(!P(e))throw Error(`it isn't a PNG file`);let t=8,n=0,r=0,i=0,a=-1,o=null,s=[],c=!1;for(;t+12<=e.length;){let l=j(e,t),u=String.fromCharCode(e[t+4],e[t+5],e[t+6],e[t+7]),d=t+8,f=d+l;if(f+4>e.length)throw Error(`the ${u} chunk is cut short`);if(O(e,t+4,f)!==j(e,f))throw Error(`the ${u} chunk is damaged (checksum)`);let p=e.subarray(d,f);if(u===`IHDR`){if(n=j(p,0),r=j(p,4),i=p[8],a=p[9],p[10]!==0||p[11]!==0)throw Error(`it uses an unknown compression or filter method`);if(p[12]!==0)throw Error(`interlaced PNGs aren't supported; save it without interlacing`)}else if(u===`PLTE`)o=p.slice();else if(u===`IDAT`)s.push(p);else if(u===`IEND`){c=!0;break}else if(u.charCodeAt(0)<97)throw Error(`it has a chunk this reader doesn't know (${u})`);t=f+4}if(!c)throw Error(`the file is cut short`);if(n===0||r===0)throw Error(`it has no image header`);let l=A[a];if(l===void 0)throw Error(`it has an unknown colour type (${a})`);if(a===0||a===4)throw Error(`it is greyscale: a HaldCLUT needs colour`);if(a===3?i!==8:i!==8&&i!==16)throw Error(`${i}-bit samples of this colour type aren't supported`);if(a===3&&!o)throw Error(`its palette is missing`);let u=s.reduce((e,t)=>e+t.length,0),d=new Uint8Array(u),f=0;for(let e of s)d.set(e,f),f+=e.length;let p;try{p=await E(d)}catch{throw Error(`its image data is damaged`)}let m=i/8*l,h=n*m;if(p.length<r*(h+1))throw Error(`its image data is cut short`);let g=N(p,r,h,m),_=n*r;if(i===16){let e=new Uint16Array(_*3);for(let t=0;t<_;t++){let n=t*m;for(let r=0;r<3;r++)e[3*t+r]=g[n+2*r]<<8|g[n+2*r+1]}return{width:n,height:r,data:e,scale:65535}}let v=new Uint8Array(_*3);for(let e=0;e<_;e++)if(o){let t=g[e]*3;if(t+3>o.length)throw Error(`a pixel names a colour the palette doesn't have`);v.set(o.subarray(t,t+3),3*e)}else{let t=e*m;v[3*e]=g[t],v[3*e+1]=g[t+1],v[3*e+2]=g[t+2]}return{width:n,height:r,data:v,scale:255}}let I={width:256,height:257,bits:258,compression:259,photometric:262,stripOffsets:273,samples:277,rowsPerStrip:278,stripBytes:279,planar:284,predictor:317,tileWidth:322,sampleFormat:339},L={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8};function R(e){return e[0]===73&&e[1]===73&&e[2]===42&&e[3]===0||e[0]===77&&e[1]===77&&e[2]===0&&e[3]===42}function z(e,t){let n=/* @__PURE__ */ new Int32Array(4096),r=/* @__PURE__ */ new Uint8Array(4096),i=/* @__PURE__ */ new Uint16Array(4096),a=/* @__PURE__ */ new Uint8Array(4096);for(let e=0;e<256;e++)n[e]=-1,r[e]=e,i[e]=1,a[e]=e;let o=new Uint8Array(Math.max(t,1)),s=0,c=0,l=9,u=258,d=-1,f=e.length*8,p=()=>{if(c+l>f)return 257;let t=0;for(let n=0;n<l;n++){let r=c+n;t=t<<1|e[r>>3]>>7-(r&7)&1}return c+=l,t},m=e=>{let t=i[e];if(s+t>o.length){let e=new Uint8Array(Math.max(o.length*2,s+t));e.set(o),o=e}let a=e;for(let e=t-1;e>=0;e--)o[s+e]=r[a],a=n[a];s+=t},h=(e,t)=>{u>=4096||(n[u]=e,r[u]=t,i[u]=i[e]+1,a[u]=a[e],u++,u===(1<<l)-1&&l<12&&l++)};for(;;){let e=p();if(e===257)break;if(e===256)u=258,l=9,d=-1;else{if(d===-1){if(e>255)throw Error(`its LZW data is damaged`);m(e)}else if(e<u)m(e),h(d,a[e]);else if(e===u)h(d,a[d]),m(e);else throw Error(`its LZW data is damaged`);d=e}}return o.subarray(0,s)}function B(e,t){let n=new Uint8Array(t),r=0,i=0;for(;i<e.length&&r<t;){let a=e[i++]<<24>>24;if(a>=0)for(let o=0;o<=a&&r<t;o++)n[r++]=e[i++];else if(a!==-128){let o=e[i++];for(let e=0;e<1-a&&r<t;e++)n[r++]=o}}return n}async function V(e){if(!R(e))throw Error(`it isn't a TIFF file`);let t=new DataView(e.buffer,e.byteOffset,e.byteLength),n=e[0]===73,r=e=>t.getUint16(e,n),i=e=>t.getUint32(e,n),a=i(4);if(a+2>e.length)throw Error(`the file is cut short`);let o=r(a),s=/* @__PURE__ */ new Map;for(let t=0;t<o;t++){let n=a+2+12*t;if(n+12>e.length)throw Error(`the file is cut short`);let o=r(n),c=r(n+2),l=i(n+4),u=L[c]??0;if(c!==3&&c!==4)continue;let d=u*l<=4?n+8:i(n+8);if(d+u*l>e.length)throw Error(`the file is cut short`);let f=[];for(let e=0;e<l;e++)f.push(c===3?r(d+2*e):i(d+4*e));s.set(o,f)}let c=(e,t)=>{let n=s.get(e)?.[0]??t;if(n===void 0)throw Error(`it lacks a required field (tag ${e})`);return n},l=c(I.width),u=c(I.height),d=c(I.samples,1),f=s.get(I.bits)??[1],p=f[0],m=c(I.compression,1),h=c(I.predictor,1),g=c(I.sampleFormat,1);if(s.has(I.tileWidth))throw Error(`tiled TIFFs aren't supported; save it in strips`);if(c(I.planar,1)!==1)throw Error(`TIFFs with separate colour planes aren't supported`);if(c(I.photometric,2)!==2||d<3)throw Error(`it isn't an RGB image`);if(f.some(e=>e!==p))throw Error(`its channels have different bit depths`);let _=g===3&&p===32?`float`:g===1&&(p===8||p===16)?`uint`:null;if(!_)throw Error(`${p}-bit ${g===3?`floating-point`:`integer`} samples aren't supported`);if(h!==1&&(h!==2||_!==`uint`))throw Error(`its predictor isn't supported`);let v=s.get(I.stripOffsets),y=s.get(I.stripBytes);if(!v||!y||v.length!==y.length)throw Error(`its strips are missing`);let b=Math.min(c(I.rowsPerStrip,u),u),x=p/8,S=l*d*x,C=new Uint8Array(S*u);for(let t=0;t<v.length;t++){let n=Math.min(b,u-t*b);if(n<=0)break;let r=n*S;if(v[t]+y[t]>e.length)throw Error(`a strip runs past the end of the file`);let i=e.subarray(v[t],v[t]+y[t]),a;if(m===1)a=i;else if(m===5)a=z(i,r);else if(m===8||m===32946)try{a=await E(i)}catch{throw Error(`its Deflate data is damaged`)}else if(m===32773)a=B(i,r);else throw Error(`its compression (${m}) isn't supported`);if(a.length<r)throw Error(`a strip is cut short`);C.set(a.subarray(0,r),t*b*S)}let w=l*u,T=new DataView(C.buffer);if(_===`float`){let e=new Float32Array(w*3);for(let t=0;t<w;t++)for(let r=0;r<3;r++)e[3*t+r]=T.getFloat32((t*d+r)*4,n);return{width:l,height:u,data:e,scale:1}}let D=p===16?new Uint16Array(w*d):C;if(p===16)for(let e=0;e<D.length;e++)D[e]=T.getUint16(2*e,n);if(h===2){let e=p===16?65535:255;for(let t=0;t<u;t++)for(let n=1;n<l;n++)for(let r=0;r<d;r++){let i=(t*l+n)*d+r;D[i]=D[i]+D[i-d]&e}}let O=p===16?new Uint16Array(w*3):new Uint8Array(w*3);for(let e=0;e<w;e++)for(let t=0;t<3;t++)O[3*e+t]=D[e*d+t];return{width:l,height:u,data:O,scale:p===16?65535:255}}let H=e=>e[0]===255&&e[1]===216&&e[2]===255;function U(e){let t=e.split(/[\\\\/]/).pop()??e,n=t.lastIndexOf(`.`);return n>0?t.slice(0,n):t}async function W(e){let t=await crypto.subtle.digest(`SHA-256`,e);return[...new Uint8Array(t)].map(e=>e.toString(16).padStart(2,`0`)).join(``)}function G(e){return e===null||e.data.every(Number.isFinite)}async function K(e,t,n){let r=U(e),i=[],a,o;if(e.toLowerCase().endsWith(`.cube`)){let e;try{e=new TextDecoder(`utf-8`,{fatal:!0}).decode(t)}catch{return{ok:!1,error:`The file isn't text, so it can't be a .cube LUT`}}let n=x(e,r);if(!n.ok)return n;a=n.lut,o=`cube`,n.axisOrder===`blue-fastest`&&i.push(`Its entries run blue fastest; read in that order.`)}else{let e;try{if(P(t))e=await F(t);else if(R(t))e=await V(t);else if(H(t))e=await n(t);else return{ok:!1,error:`The file isn't a .cube LUT or a PNG, TIFF or JPEG HaldCLUT`}}catch(e){return{ok:!1,error:`The image can't be read: ${e instanceof Error?e.message:String(e)}`}}let s=w(e,r);if(!s.ok)return s;a=s.lut,o=`hald`,s.level*s.level>65&&i.push(`Level ${s.level} is resampled to 65 nodes an axis.`)}return!G(a.shaper)||!G(a.cube)?{ok:!1,error:`The table holds values that aren't numbers`}:(a.cube&&a.cube.size>65&&(i.push(`Its ${a.cube.size}-node table is resampled to 65 nodes an axis.`),a={...a,cube:p(a.cube,65)}),{ok:!0,lut:a,format:o,hash:await W(t),notes:i})}let q=async e=>{let t=await createImageBitmap(new Blob([e],{type:`image/jpeg`}),{colorSpaceConversion:`none`,premultiplyAlpha:`none`}),n=new OffscreenCanvas(t.width,t.height),r=n.getContext(`2d`);if(!r)throw Error(`no canvas to decode it on`);r.drawImage(t,0,0);let i=r.getImageData(0,0,t.width,t.height).data,a=new Uint8Array(t.width*t.height*3);for(let e=0;e<a.length/3;e++)a[3*e]=i[4*e],a[3*e+1]=i[4*e+1],a[3*e+2]=i[4*e+2];return t.close(),{width:n.width,height:n.height,data:a,scale:255}};async function J(t,n,r){let i=await K(t,n,r);if(!i.ok)return i;let a=s(i.lut,e(i.hash));return{ok:!0,hash:i.hash,key:a.key,sig:a.sig,title:i.lut.title,format:i.format,layout:a.layout,texels:a.texels,notes:i.notes}}self.addEventListener(`message`,e=>{let{id:t,name:n,bytes:r}=e.data;J(n,r,q).catch(e=>({ok:!1,error:`The file can't be read: ${e instanceof Error?e.message:String(e)}`})).then(e=>{let n={id:t,result:e};self.postMessage(n,{transfer:e.ok?[e.texels.buffer]:[]})})})})();\n//# sourceMappingURL=prepare-worker-DjzG6Itx.js.map", nn = typeof self < "u" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", tn], { type: "text/javascript;charset=utf-8" });
-function rn(e) {
+var nn = "(function(){function e(e){return parseInt(e.slice(0,8),16)&2147483647||1}function t(e){let t=new Uint8Array(new Float32Array(e).buffer),n=2166136261;for(let e of t)n=Math.imul(n^e,16777619);return n>>>0}function n(e){return t([e.kind,e.n3,e.n1,...e.lo3,...e.hi3,...e.lo1,...e.hi1,...e.range3,...e.range1])&2147483647}function r(e){let t=1/0,n=-1/0;for(let r of e.data)r<t&&(t=r),r>n&&(n=r);return n-t>1e-9?[t,n]:[t,t+1]}let i=(e,t)=>Math.min(65535,Math.max(0,Math.round((e-t[0])/(t[1]-t[0])*65535))),a=e=>e.kind&1?3*(e.n1-1):0,o=e=>e.kind&2?2*e.n3**3:0;function s(e,t){let s=[0,1],c={kind:+!!e.shaper|(e.cube?2:0),n3:e.cube?.size??2,n1:e.shaper?.size??2,lo3:e.cube?[...e.cube.lo]:[0,0,0],hi3:e.cube?[...e.cube.hi]:[1,1,1],lo1:e.shaper?[...e.shaper.lo]:[0,0,0],hi1:e.shaper?[...e.shaper.hi]:[1,1,1],range3:e.cube?r(e.cube):s,range1:e.shaper?r(e.shaper):s},l=new Uint8Array(4*(a(c)+o(c))),u=0;if(e.shaper){let t=c.n1,n=e.shaper.data;for(let e=0;e<3;e++)for(let r=0;r<t-1;r++){let t=i(n[3*r+e],c.range1),a=i(n[3*(r+1)+e],c.range1);l[u]=t>>8,l[u+1]=t&255,l[u+2]=a>>8,l[u+3]=a&255,u+=4}}if(e.cube){let t=e.cube.data;for(let e=0;e<t.length;e+=3){for(let n=0;n<3;n++){let r=i(t[e+n],c.range3);l[u+n]=r>>8,l[u+4+n]=r&255}u+=8}}return{key:t,layout:c,sig:n(c),texels:l}}let c=(e,t,n)=>e<t?t:e>n?n:e;function l(e){let[t,n,r]=e;return t>=n?n>=r?[0,1,2]:t>=r?[0,2,1]:[2,0,1]:r>=n?[2,1,0]:r>=t?[1,2,0]:[1,0,2]}function u(e,t,n,r=1){let i=t-1,a=[0,0,0],o=[0,0,0],s=[0,0,0];for(let e=0;e<3;e++){s[e]=c(n[e],0,1);let r=s[e]*i;a[e]=Math.min(Math.floor(r),t-2),o[e]=r-a[e]}let u=l(o),d=[a[0],a[1],a[2]],f=e=>3*(e[0]+t*(e[1]+t*e[2])),p=f(d),m=[e[p],e[p+1],e[p+2]],h=Array(9).fill(0);for(let t of u){d[t]+=1;let n=f(d);for(let r=0;r<3;r++){let a=e[n+r]-e[p+r];m[r]+=o[t]*a,h[3*t+r]=a*i}p=n}for(let e=0;e<3;e++){let t=n[e]-s[e];if(t!==0)for(let n=0;n<3;n++)m[n]+=h[3*e+n]*t}if(r!==1){for(let e=0;e<3;e++)m[e]/=r;for(let e=0;e<9;e++)h[e]/=r}return{value:m,jac:h}}function d(e,t){let n=[0,0,0];for(let r=0;r<3;r++)n[r]=(t[r]-e.lo[r])/(e.hi[r]-e.lo[r]);return u(e.data,e.size,n).value}function f(e,t,n=[0,0,0],r=[1,1,1]){let i=new Float64Array(e*e*e*3),a=(t,i)=>n[t]+(r[t]-n[t])*i/(e-1),o=0;for(let n=0;n<e;n++)for(let r=0;r<e;r++)for(let s=0;s<e;s++){let e=t(a(0,s),a(1,r),a(2,n));i[o++]=e[0],i[o++]=e[1],i[o++]=e[2]}return{size:e,lo:[...n],hi:[...r],data:i}}function p(e,t){return e.size===t?e:f(t,(t,n,r)=>d(e,[t,n,r]),e.lo,e.hi)}let m=e=>({ok:!1,error:e});function h(e,t,n){if(e.length!==3)return`${n} on line ${t} needs three numbers`;let r=e.map(Number);return r.every(Number.isFinite)?[r[0],r[1],r[2]]:`${n} on line ${t} isn't three numbers`}function g(e,t,n){if(e.length!==2)return`${n} on line ${t} needs two numbers`;let r=e.map(Number);return r.every(Number.isFinite)?r[0]<r[1]?[r[0],r[1]]:`${n} on line ${t} must run from a lower to a higher value`:`${n} on line ${t} isn't two numbers`}function _(e,t,n,r){let i=e.length===1?Number(e[0]):NaN;return!Number.isInteger(i)||i<2||i>r?`${n} on line ${t} must be a whole number from 2 to ${r}`:i}function v(e,t){let n=e.length,r=0,i=0;for(let a=0;a<n;a++)r+=e[a],i+=t[a];r/=n,i/=n;let a=0,o=0,s=0;for(let c=0;c<n;c++){let n=e[c]-r,l=t[c]-i;a+=n*l,o+=n*n,s+=l*l}return o>0&&s>0?a/Math.sqrt(o*s):0}function y(e,t){if(t<3)return!1;let n=t*t*t,r=new Float64Array(n),i=new Float64Array(n),a=new Float64Array(n),o=new Float64Array(n);for(let s=0;s<n;s++)r[s]=s%t,i[s]=Math.floor(s/(t*t)),a[s]=e[3*s],o[s]=e[3*s+2];let s=v(a,r)+v(o,i);return v(a,i)+v(o,r)>s+.5}function b(e,t){let n=new Float64Array(e.length);for(let r=0;r<t;r++)for(let i=0;i<t;i++)for(let a=0;a<t;a++){let o=3*(r+t*(i+t*a)),s=3*(a+t*(i+t*r));n[s]=e[o],n[s+1]=e[o+1],n[s+2]=e[o+2]}return n}function x(e,t){let n=null,r=null,i=null,a=null,o=null,s=null,c=null,l=/* @__PURE__ */ new Set,u=/* @__PURE__ */ new Float64Array,d=0,f=!1,p=e.replace(/^﻿/,``).split(/\\r\\n|\\r|\\n/);for(let e=0;e<p.length;e++){let t=e+1,v=p[e].trim();if(v.startsWith(`TITLE`)){if(f)return m(`TITLE on line ${t} comes after the table data`);if(l.has(`TITLE`))return m(`TITLE is given twice (line ${t})`);l.add(`TITLE`);let e=v.slice(5).trim(),r=/^\"([^\"]*)\"/.exec(e);n=(r?r[1]:e.split(`#`)[0]).trim();continue}let y=v.indexOf(`#`);if(y>=0&&(v=v.slice(0,y).trim()),v===``)continue;let b=v.split(/\\s+/),x=b[0];if(/^[-+.\\d]/.test(x)){if(!f){if(f=!0,r===null&&i===null)return m(`Table data starts on line ${t} before LUT_1D_SIZE or LUT_3D_SIZE`);u=new Float64Array(3*((r??0)+(i??0)**3))}let e=h(b,t,`The table entry`);if(typeof e==`string`)return m(e);if(d+3>u.length)return m(`The table has more entries than its size calls for (line ${t})`);u[d++]=e[0],u[d++]=e[1],u[d++]=e[2];continue}if(!/^[A-Z][A-Z0-9_]*$/.test(x))return m(`Line ${t} isn't a keyword or a table entry: \"${v.slice(0,40)}\"`);if(f)return m(`${x} on line ${t} comes after the table data`);if(l.has(x))return m(`${x} is given twice (line ${t})`);l.add(x);let S=b.slice(1);switch(x){case`LUT_1D_SIZE`:{let e=_(S,t,x,65536);if(typeof e==`string`)return m(e);r=e;break}case`LUT_3D_SIZE`:{let e=_(S,t,x,256);if(typeof e==`string`)return m(e);i=e;break}case`DOMAIN_MIN`:case`DOMAIN_MAX`:{let e=h(S,t,x);if(typeof e==`string`)return m(e);x===`DOMAIN_MIN`?a=e:o=e;break}case`LUT_1D_INPUT_RANGE`:case`LUT_3D_INPUT_RANGE`:{let e=g(S,t,x);if(typeof e==`string`)return m(e);x===`LUT_1D_INPUT_RANGE`?s=e:c=e;break}case`LUT_IN_VIDEO_RANGE`:case`LUT_OUT_VIDEO_RANGE`:return m(`${x} (line ${t}): video-range LUTs aren't supported`)}}if(r===null&&i===null)return m(`The file names no LUT_1D_SIZE or LUT_3D_SIZE`);if(s&&r===null)return m(`LUT_1D_INPUT_RANGE is given without a 1D table`);if(c&&i===null)return m(`LUT_3D_INPUT_RANGE is given without a 3D table`);let v=a??[0,0,0],x=o??[1,1,1];for(let e=0;e<3;e++)if(!(v[e]<x[e]))return m(`DOMAIN_MIN must be below DOMAIN_MAX in every channel`);let S=(r??0)+(i??0)**3,C=d/3;if(C!==S)return m(`The table has ${C} entries where its size${r&&i?`s call`:` calls`} for ${S}`);let w=(e,t,n,r)=>({size:e,lo:r?[r[0],r[0],r[0]]:[...v],hi:r?[r[1],r[1],r[1]]:[...x],data:u.slice(3*t,3*(t+n))}),T=r===null?null:w(r,0,r,s),E=i===null?null:w(i,r??0,i**3,c),D=`red-fastest`;return E&&y(E.data,E.size)&&(E={...E,data:b(E.data,E.size)},D=`blue-fastest`),{ok:!0,lut:{title:n||t,shaper:T,cube:E},axisOrder:D}}function S(e,t){if(e!==t)return null;for(let t=2;t<=16;t++)if(t**3===e)return t;return null}function C(e,t){let n=e.width*e.height,r=(e,n)=>Math.floor(e/t**n)%t,i=0;for(let t=0;t<3;t++)for(let a=0;a<3;a++){let o=0,s=0,c=0,l=0,u=0;for(let i=0;i<n;i++){let n=r(i,t),d=e.data[3*i+a];o+=n,s+=d,c+=n*n,l+=d*d,u+=n*d}let d=c-o*o/n,f=l-s*s/n;d>0&&f>0&&(i=Math.max(i,Math.abs((u-o*s/n)/Math.sqrt(d*f))))}return i}function w(e,t){let n=S(e.width,e.height);if(n===null)return{ok:!1,error:`A ${e.width} × ${e.height} image isn't a HaldCLUT: it must be square, 8 to 4096 pixels a side, a whole number cubed`};let r=n*n;for(let t=0;t<e.data.length;t++)if(!Number.isFinite(e.data[t]))return{ok:!1,error:`The image has pixels that aren't numbers`};if(C(e,r)<.3)return{ok:!1,error:`The image is the size of a HaldCLUT, but its pixels don't follow a HaldCLUT's colour grid`};let i;if(r<=65){let t=new Float64Array(e.data.length);for(let n=0;n<t.length;n++)t[n]=e.data[n]/e.scale;i={size:r,lo:[0,0,0],hi:[1,1,1],data:t}}else i=f(65,(t,n,i)=>u(e.data,r,[t,n,i],e.scale).value);return{ok:!0,lut:{title:t,shaper:null,cube:i},level:n}}async function T(e,t){let n=t.writable.getWriter(),r=n.write(e).then(()=>n.close()),i=t.readable.getReader(),a=[],o=0;for(;;){let{done:e,value:t}=await i.read();if(e)break;a.push(t),o+=t.length}await r;let s=new Uint8Array(o),c=0;for(let e of a)s.set(e,c),c+=e.length;return s}let E=e=>T(e,new DecompressionStream(`deflate`)),D=null;function O(e,t=0,n=e.length){if(!D){D=/* @__PURE__ */ new Uint32Array(256);for(let e=0;e<256;e++){let t=e;for(let e=0;e<8;e++)t=t&1?3988292384^t>>>1:t>>>1;D[e]=t>>>0}}let r=4294967295;for(let i=t;i<n;i++)r=D[(r^e[i])&255]^r>>>8;return(r^4294967295)>>>0}let k=[137,80,78,71,13,10,26,10],A={0:1,2:3,3:1,4:2,6:4},j=(e,t)=>(e[t]<<24|e[t+1]<<16|e[t+2]<<8|e[t+3])>>>0;function M(e,t,n){let r=e+t-n,i=Math.abs(r-e),a=Math.abs(r-t),o=Math.abs(r-n);return i<=a&&i<=o?e:a<=o?t:n}function N(e,t,n,r){let i=new Uint8Array(t*n);for(let a=0;a<t;a++){let t=e[a*(n+1)],o=a*(n+1)+1,s=a*n,c=s-n;for(let l=0;l<n;l++){let n=e[o+l],u=l>=r?i[s+l-r]:0,d=a>0?i[c+l]:0,f=l>=r&&a>0?i[c+l-r]:0;switch(t){case 0:i[s+l]=n;break;case 1:i[s+l]=n+u;break;case 2:i[s+l]=n+d;break;case 3:i[s+l]=n+(u+d>>1);break;case 4:i[s+l]=n+M(u,d,f);break;default:throw Error(`row ${a+1} has an unknown filter (${t})`)}}}return i}function P(e){return k.every((t,n)=>e[n]===t)}async function F(e){if(!P(e))throw Error(`it isn't a PNG file`);let t=8,n=0,r=0,i=0,a=-1,o=null,s=[],c=!1;for(;t+12<=e.length;){let l=j(e,t),u=String.fromCharCode(e[t+4],e[t+5],e[t+6],e[t+7]),d=t+8,f=d+l;if(f+4>e.length)throw Error(`the ${u} chunk is cut short`);if(O(e,t+4,f)!==j(e,f))throw Error(`the ${u} chunk is damaged (checksum)`);let p=e.subarray(d,f);if(u===`IHDR`){if(n=j(p,0),r=j(p,4),i=p[8],a=p[9],p[10]!==0||p[11]!==0)throw Error(`it uses an unknown compression or filter method`);if(p[12]!==0)throw Error(`interlaced PNGs aren't supported; save it without interlacing`)}else if(u===`PLTE`)o=p.slice();else if(u===`IDAT`)s.push(p);else if(u===`IEND`){c=!0;break}else if(u.charCodeAt(0)<97)throw Error(`it has a chunk this reader doesn't know (${u})`);t=f+4}if(!c)throw Error(`the file is cut short`);if(n===0||r===0)throw Error(`it has no image header`);let l=A[a];if(l===void 0)throw Error(`it has an unknown colour type (${a})`);if(a===0||a===4)throw Error(`it is greyscale: a HaldCLUT needs colour`);if(a===3?i!==8:i!==8&&i!==16)throw Error(`${i}-bit samples of this colour type aren't supported`);if(a===3&&!o)throw Error(`its palette is missing`);let u=s.reduce((e,t)=>e+t.length,0),d=new Uint8Array(u),f=0;for(let e of s)d.set(e,f),f+=e.length;let p;try{p=await E(d)}catch{throw Error(`its image data is damaged`)}let m=i/8*l,h=n*m;if(p.length<r*(h+1))throw Error(`its image data is cut short`);let g=N(p,r,h,m),_=n*r;if(i===16){let e=new Uint16Array(_*3);for(let t=0;t<_;t++){let n=t*m;for(let r=0;r<3;r++)e[3*t+r]=g[n+2*r]<<8|g[n+2*r+1]}return{width:n,height:r,data:e,scale:65535}}let v=new Uint8Array(_*3);for(let e=0;e<_;e++)if(o){let t=g[e]*3;if(t+3>o.length)throw Error(`a pixel names a colour the palette doesn't have`);v.set(o.subarray(t,t+3),3*e)}else{let t=e*m;v[3*e]=g[t],v[3*e+1]=g[t+1],v[3*e+2]=g[t+2]}return{width:n,height:r,data:v,scale:255}}let I={width:256,height:257,bits:258,compression:259,photometric:262,stripOffsets:273,samples:277,rowsPerStrip:278,stripBytes:279,planar:284,predictor:317,tileWidth:322,sampleFormat:339},L={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8};function R(e){return e[0]===73&&e[1]===73&&e[2]===42&&e[3]===0||e[0]===77&&e[1]===77&&e[2]===0&&e[3]===42}function z(e,t){let n=/* @__PURE__ */ new Int32Array(4096),r=/* @__PURE__ */ new Uint8Array(4096),i=/* @__PURE__ */ new Uint16Array(4096),a=/* @__PURE__ */ new Uint8Array(4096);for(let e=0;e<256;e++)n[e]=-1,r[e]=e,i[e]=1,a[e]=e;let o=new Uint8Array(Math.max(t,1)),s=0,c=0,l=9,u=258,d=-1,f=e.length*8,p=()=>{if(c+l>f)return 257;let t=0;for(let n=0;n<l;n++){let r=c+n;t=t<<1|e[r>>3]>>7-(r&7)&1}return c+=l,t},m=e=>{let t=i[e];if(s+t>o.length){let e=new Uint8Array(Math.max(o.length*2,s+t));e.set(o),o=e}let a=e;for(let e=t-1;e>=0;e--)o[s+e]=r[a],a=n[a];s+=t},h=(e,t)=>{u>=4096||(n[u]=e,r[u]=t,i[u]=i[e]+1,a[u]=a[e],u++,u===(1<<l)-1&&l<12&&l++)};for(;;){let e=p();if(e===257)break;if(e===256)u=258,l=9,d=-1;else{if(d===-1){if(e>255)throw Error(`its LZW data is damaged`);m(e)}else if(e<u)m(e),h(d,a[e]);else if(e===u)h(d,a[d]),m(e);else throw Error(`its LZW data is damaged`);d=e}}return o.subarray(0,s)}function B(e,t){let n=new Uint8Array(t),r=0,i=0;for(;i<e.length&&r<t;){let a=e[i++]<<24>>24;if(a>=0)for(let o=0;o<=a&&r<t;o++)n[r++]=e[i++];else if(a!==-128){let o=e[i++];for(let e=0;e<1-a&&r<t;e++)n[r++]=o}}return n}async function V(e){if(!R(e))throw Error(`it isn't a TIFF file`);let t=new DataView(e.buffer,e.byteOffset,e.byteLength),n=e[0]===73,r=e=>t.getUint16(e,n),i=e=>t.getUint32(e,n),a=i(4);if(a+2>e.length)throw Error(`the file is cut short`);let o=r(a),s=/* @__PURE__ */ new Map;for(let t=0;t<o;t++){let n=a+2+12*t;if(n+12>e.length)throw Error(`the file is cut short`);let o=r(n),c=r(n+2),l=i(n+4),u=L[c]??0;if(c!==3&&c!==4)continue;let d=u*l<=4?n+8:i(n+8);if(d+u*l>e.length)throw Error(`the file is cut short`);let f=[];for(let e=0;e<l;e++)f.push(c===3?r(d+2*e):i(d+4*e));s.set(o,f)}let c=(e,t)=>{let n=s.get(e)?.[0]??t;if(n===void 0)throw Error(`it lacks a required field (tag ${e})`);return n},l=c(I.width),u=c(I.height),d=c(I.samples,1),f=s.get(I.bits)??[1],p=f[0],m=c(I.compression,1),h=c(I.predictor,1),g=c(I.sampleFormat,1);if(s.has(I.tileWidth))throw Error(`tiled TIFFs aren't supported; save it in strips`);if(c(I.planar,1)!==1)throw Error(`TIFFs with separate colour planes aren't supported`);if(c(I.photometric,2)!==2||d<3)throw Error(`it isn't an RGB image`);if(f.some(e=>e!==p))throw Error(`its channels have different bit depths`);let _=g===3&&p===32?`float`:g===1&&(p===8||p===16)?`uint`:null;if(!_)throw Error(`${p}-bit ${g===3?`floating-point`:`integer`} samples aren't supported`);if(h!==1&&(h!==2||_!==`uint`))throw Error(`its predictor isn't supported`);let v=s.get(I.stripOffsets),y=s.get(I.stripBytes);if(!v||!y||v.length!==y.length)throw Error(`its strips are missing`);let b=Math.min(c(I.rowsPerStrip,u),u),x=p/8,S=l*d*x,C=new Uint8Array(S*u);for(let t=0;t<v.length;t++){let n=Math.min(b,u-t*b);if(n<=0)break;let r=n*S;if(v[t]+y[t]>e.length)throw Error(`a strip runs past the end of the file`);let i=e.subarray(v[t],v[t]+y[t]),a;if(m===1)a=i;else if(m===5)a=z(i,r);else if(m===8||m===32946)try{a=await E(i)}catch{throw Error(`its Deflate data is damaged`)}else if(m===32773)a=B(i,r);else throw Error(`its compression (${m}) isn't supported`);if(a.length<r)throw Error(`a strip is cut short`);C.set(a.subarray(0,r),t*b*S)}let w=l*u,T=new DataView(C.buffer);if(_===`float`){let e=new Float32Array(w*3);for(let t=0;t<w;t++)for(let r=0;r<3;r++)e[3*t+r]=T.getFloat32((t*d+r)*4,n);return{width:l,height:u,data:e,scale:1}}let D=p===16?new Uint16Array(w*d):C;if(p===16)for(let e=0;e<D.length;e++)D[e]=T.getUint16(2*e,n);if(h===2){let e=p===16?65535:255;for(let t=0;t<u;t++)for(let n=1;n<l;n++)for(let r=0;r<d;r++){let i=(t*l+n)*d+r;D[i]=D[i]+D[i-d]&e}}let O=p===16?new Uint16Array(w*3):new Uint8Array(w*3);for(let e=0;e<w;e++)for(let t=0;t<3;t++)O[3*e+t]=D[e*d+t];return{width:l,height:u,data:O,scale:p===16?65535:255}}let H=e=>e[0]===255&&e[1]===216&&e[2]===255;function U(e){let t=e.split(/[\\\\/]/).pop()??e,n=t.lastIndexOf(`.`);return n>0?t.slice(0,n):t}async function W(e){let t=await crypto.subtle.digest(`SHA-256`,e);return[...new Uint8Array(t)].map(e=>e.toString(16).padStart(2,`0`)).join(``)}function G(e){return e===null||e.data.every(Number.isFinite)}async function K(e,t,n){let r=U(e),i=[],a,o;if(e.toLowerCase().endsWith(`.cube`)){let e;try{e=new TextDecoder(`utf-8`,{fatal:!0}).decode(t)}catch{return{ok:!1,error:`The file isn't text, so it can't be a .cube LUT`}}let n=x(e,r);if(!n.ok)return n;a=n.lut,o=`cube`,n.axisOrder===`blue-fastest`&&i.push(`Its entries run blue fastest; read in that order.`)}else{let e;try{if(P(t))e=await F(t);else if(R(t))e=await V(t);else if(H(t))e=await n(t);else return{ok:!1,error:`The file isn't a .cube LUT or a PNG, TIFF or JPEG HaldCLUT`}}catch(e){return{ok:!1,error:`The image can't be read: ${e instanceof Error?e.message:String(e)}`}}let s=w(e,r);if(!s.ok)return s;a=s.lut,o=`hald`,s.level*s.level>65&&i.push(`Level ${s.level} is resampled to 65 nodes an axis.`)}return!G(a.shaper)||!G(a.cube)?{ok:!1,error:`The table holds values that aren't numbers`}:(a.cube&&a.cube.size>65&&(i.push(`Its ${a.cube.size}-node table is resampled to 65 nodes an axis.`),a={...a,cube:p(a.cube,65)}),{ok:!0,lut:a,format:o,hash:await W(t),notes:i})}let q=async e=>{let t=await createImageBitmap(new Blob([e],{type:`image/jpeg`}),{colorSpaceConversion:`none`,premultiplyAlpha:`none`}),n=new OffscreenCanvas(t.width,t.height),r=n.getContext(`2d`);if(!r)throw Error(`no canvas to decode it on`);r.drawImage(t,0,0);let i=r.getImageData(0,0,t.width,t.height).data,a=new Uint8Array(t.width*t.height*3);for(let e=0;e<a.length/3;e++)a[3*e]=i[4*e],a[3*e+1]=i[4*e+1],a[3*e+2]=i[4*e+2];return t.close(),{width:n.width,height:n.height,data:a,scale:255}};async function J(t,n,r){let i=await K(t,n,r);if(!i.ok)return i;let a=s(i.lut,e(i.hash));return{ok:!0,hash:i.hash,key:a.key,sig:a.sig,title:i.lut.title,format:i.format,layout:a.layout,texels:a.texels,notes:i.notes}}self.addEventListener(`message`,e=>{let{id:t,name:n,bytes:r}=e.data;J(n,r,q).catch(e=>({ok:!1,error:`The file can't be read: ${e instanceof Error?e.message:String(e)}`})).then(e=>{let n={id:t,result:e};self.postMessage(n,{transfer:e.ok?[e.texels.buffer]:[]})})})})();\n//# sourceMappingURL=prepare-worker-DjzG6Itx.js.map", rn = typeof self < "u" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", nn], { type: "text/javascript;charset=utf-8" });
+function an(e) {
 	let t;
 	try {
-		if (t = nn && (self.URL || self.webkitURL).createObjectURL(nn), !t) throw "";
+		if (t = rn && (self.URL || self.webkitURL).createObjectURL(rn), !t) throw "";
 		let n = new Worker(t, { name: e?.name });
 		return n.addEventListener("error", () => {
 			(self.URL || self.webkitURL).revokeObjectURL(t);
 		}), n;
 	} catch {
-		return new Worker("data:text/javascript;charset=utf-8," + encodeURIComponent(tn), { name: e?.name });
+		return new Worker("data:text/javascript;charset=utf-8," + encodeURIComponent(nn), { name: e?.name });
 	}
 }
 //#endregion
 //#region src/store.ts
-var an = "lut-tools", Z = "luts";
-function on(e) {
+var on = "lut-tools", Z = "luts";
+function sn(e) {
 	return new Promise((t, n) => {
 		e.onsuccess = () => t(e.result), e.onerror = () => n(e.error ?? /* @__PURE__ */ Error("IndexedDB request failed"));
 	});
 }
-function sn(e) {
+function cn(e) {
 	return new Promise((t, n) => {
 		e.oncomplete = () => t(), e.onerror = () => n(e.error ?? /* @__PURE__ */ Error("IndexedDB transaction failed")), e.onabort = () => n(e.error ?? /* @__PURE__ */ Error("IndexedDB transaction aborted"));
 	});
 }
-function cn() {
+function ln() {
 	let e = null, t = () => (e ??= new Promise((e, t) => {
-		let n = indexedDB.open(an, 1);
+		let n = indexedDB.open(on, 1);
 		n.onupgradeneeded = () => {
 			n.result.objectStoreNames.contains(Z) || n.result.createObjectStore(Z, { keyPath: "id" });
 		}, n.onsuccess = () => e(n.result), n.onerror = () => t(n.error ?? /* @__PURE__ */ Error("the LUT library can't be opened"));
 	}), e);
 	return {
 		async all() {
-			return on((await t()).transaction(Z, "readonly").objectStore(Z).getAll());
+			return sn((await t()).transaction(Z, "readonly").objectStore(Z).getAll());
 		},
 		async put(e) {
 			let n = (await t()).transaction(Z, "readwrite");
-			n.objectStore(Z).put(e), await sn(n);
+			n.objectStore(Z).put(e), await cn(n);
 		},
 		async delete(e) {
 			let n = (await t()).transaction(Z, "readwrite");
-			n.objectStore(Z).delete(e), await sn(n);
+			n.objectStore(Z).delete(e), await cn(n);
 		}
 	};
 }
-function ln(e = []) {
+function un(e = []) {
 	let t = new Map(e.map((e) => [e.id, e]));
 	return {
 		all: async () => [...t.values()],
@@ -2257,40 +2271,40 @@ function ln(e = []) {
 }
 //#endregion
 //#region src/index.tsx
-var un = `${I}.panel`, dn = `${I}.styles`, Q = null, $ = null, fn = () => Q;
-function pn() {
+var dn = `${I}.panel`, fn = `${I}.styles`, Q = null, $ = null, pn = () => Q;
+function mn() {
 	let e = J.stores.useDevelopStore.getState();
-	e.setDynParams(Re()), e.commitEdit("LUT reset");
+	e.setDynParams(Re()), e.commitEdit("LUT reset", { detail: "All settings" });
 }
-function mn(e) {
-	jt(e), Q?.dispose(), $?.(), e.registerProcessingStage(Ge()), e.registerProcessingStage(Je()), e.registerStylesheet({
-		id: dn,
-		css: Nt(e.ui.tokens)
+function hn(e) {
+	Mt(e), Q?.dispose(), $?.(), e.registerProcessingStage(Ke()), e.registerProcessingStage(Ye()), e.registerStylesheet({
+		id: fn,
+		css: Pt(e.ui.tokens)
 	});
-	let t = en(() => new rn({ name: "LUT import" }), $t(Ot));
+	let t = tn(() => new an({ name: "LUT import" }), en(kt));
 	$ = t.dispose;
 	let n = w({
-		store: typeof indexedDB > "u" ? ln() : cn(),
+		store: typeof indexedDB > "u" ? un() : ln(),
 		setPage: (t, n) => e.setStageTexture(L, V, n, o(t)),
 		prepare: t,
 		channel: T(`${I}.library`)
 	});
 	Q = n, n.reload().catch((e) => console.error("[lut-tools] the LUT library couldn't be read:", e)), e.registerPanel({
-		id: un,
+		id: dn,
 		title: "LUT",
-		component: () => /* @__PURE__ */ q.createElement(Yt, { library: n }),
+		component: () => /* @__PURE__ */ q.createElement(Xt, { library: n }),
 		defaultDock: {
 			module: "develop",
 			direction: "right"
 		},
 		modules: ["develop"],
-		onReset: pn
+		onReset: mn
 	});
 }
-function hn() {
+function gn() {
 	Q && (Q.dispose(), Q = null, $?.(), $ = null, J.develop.setViewValues(null), J.unregisterProcessingStage(L), J.unregisterProcessingStage(R));
 }
 //#endregion
-export { un as PANEL_ID, dn as STYLESHEET_ID, mn as activate, fn as activeLibrary, hn as deactivate };
+export { dn as PANEL_ID, fn as STYLESHEET_ID, hn as activate, pn as activeLibrary, gn as deactivate };
 
 //# sourceMappingURL=index.js.map

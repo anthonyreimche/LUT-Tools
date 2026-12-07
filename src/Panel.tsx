@@ -85,18 +85,19 @@ function CurrentLook({ library, look, state }: { library: Library; look: PhotoLo
   const { Select, Button, Field, Stack, Row } = api.ui;
   const { Slider } = api.components;
   const scope = api.develop.useParamScope();
-  const set = (s: LookSettings, commit: string | null) => {
+  const set = (s: LookSettings, commit: { label: string; detail: string } | null) => {
     scope.setParams(settingsPatch(look.key, s));
-    if (commit) scope.commit(commit);
+    if (commit) scope.commit(commit.label, { detail: commit.detail });
   };
   const setEncoding = (which: "inEnc" | "outEnc", value: string) => {
     const id = Number(value);
     if (!isEncoding(id)) return;
-    set({ ...look.settings, [which]: id as EncodingId }, "LUT encoding");
+    const side = which === "inEnc" ? "Input" : "Output";
+    set({ ...look.settings, [which]: id as EncodingId }, { label: "LUT encoding", detail: `${side} ${ENCODINGS[id].label}` });
   };
   const remove = () => {
     scope.setParams(removePatch());
-    scope.commit("Remove LUT");
+    scope.commit("Remove LUT", { detail: (state.kind === "applied" ? state.entry.name : state.kind === "missing" ? state.name : null) ?? undefined });
   };
 
   if (state.kind === "none") return <p className={cls.note}>No LUT on this photo.</p>;
@@ -123,7 +124,7 @@ function CurrentLook({ library, look, state }: { library: Library; look: PhotoLo
         step={1}
         defaultValue={100}
         onChange={(v) => set({ ...look.settings, strength: v / 100 }, null)}
-        onCommit={() => scope.commit("LUT strength")}
+        onCommit={() => scope.commit("LUT strength", { detail: `Strength ${Math.round(look.settings.strength * 100)}%` })}
       />
       <Field label="Input">
         <Select
@@ -191,7 +192,7 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
   const apply = (entry: StoredLut) => {
     preview(null);
     scope.setParams(applyPatch(entry.key, entry.sig, entry.layout, entry.name, { strength: look.key !== 0 ? look.settings.strength || 1 : 1, inEnc: entry.inEnc, outEnc: entry.outEnc }));
-    scope.commit("LUT");
+    scope.commit("LUT", { detail: entry.name });
   };
 
   const addFrom = async (input: HTMLInputElement | null) => {

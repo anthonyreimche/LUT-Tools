@@ -21,19 +21,22 @@
 // 2^24: the key and the signature as two 16-bit halves (params.ts), the 1D
 // table's node count, the bake grid's first node.
 
+import { ENCODINGS } from "./encoding";
 import { ATLAS_WIDTH, PROBES } from "./pack";
 import { ATLAS_KEY, BAKE_STAGE_ID, DEFAULT_SETTINGS, LOOK_STAGE_ID, type LookKey } from "./params";
 import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
 
 export { ATLAS_KEY };
 
+const ENCODING_NAMES = { options: ENCODINGS.map((e) => e.label) };
+
 const LOOK_UNIFORMS: (UniformDeclaration & { key: LookKey })[] = [
   { key: "active", glslType: "int", default: 0 },
   { key: "lut", glslType: "vec2", default: [0, 0] },
   { key: "sig", glslType: "vec2", default: [0, 0] },
-  { key: "strength", glslType: "float", default: DEFAULT_SETTINGS.strength, range: { min: 0, max: 1 }, label: "Strength" },
-  { key: "inEnc", glslType: "int", default: DEFAULT_SETTINGS.inEnc },
-  { key: "outEnc", glslType: "int", default: DEFAULT_SETTINGS.outEnc },
+  { key: "strength", glslType: "float", default: DEFAULT_SETTINGS.strength, range: { min: 0, max: 1 }, label: "Strength", display: { scale: 100, unit: "%", decimals: 0 } },
+  { key: "inEnc", glslType: "int", default: DEFAULT_SETTINGS.inEnc, label: "Input encoding", display: ENCODING_NAMES },
+  { key: "outEnc", glslType: "int", default: DEFAULT_SETTINGS.outEnc, label: "Output encoding", display: ENCODING_NAMES },
   { key: "kind", glslType: "int", default: 0 },
   { key: "n3", glslType: "int", default: 2 },
   { key: "n1", glslType: "float", default: 2 },
