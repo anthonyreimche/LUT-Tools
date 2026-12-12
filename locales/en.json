@@ -1,0 +1,18 @@
+{
+  "Added {count} LUTs.": {
+    "one": "Added {count} LUT.",
+    "other": "Added {count} LUTs."
+  },
+  "{count} files weren't added:": {
+    "one": "One file wasn't added:",
+    "other": "{count} files weren't added:"
+  },
+  "Remove {count} LUTs in “{folder}” from the library?": {
+    "one": "Remove {count} LUT in “{folder}” from the library?",
+    "other": "Remove {count} LUTs in “{folder}” from the library?"
+  },
+  "{count} LUTs, library {percent}% full": {
+    "one": "{count} LUT, library {percent}% full",
+    "other": "{count} LUTs, library {percent}% full"
+  }
+}

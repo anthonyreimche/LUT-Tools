@@ -5,6 +5,7 @@
 // holds a LUT, and again only when its LUTs change, once for a whole batch.
 
 import { SRGB, type EncodingId } from "./encoding";
+import { english } from "./messages";
 import { MAX_ATLAS_TEXELS, PAGE_COUNT, buildAtlas, directorySlots, pageOf, type PackedLut } from "./pack";
 import type { Preparer } from "./prepare";
 import type { LutStore, StoredLut } from "./store";
@@ -67,8 +68,9 @@ function folderOf(path: string): string {
 
 const asPacked = (e: StoredLut): PackedLut => ({ key: e.key, sig: e.sig, layout: e.layout, texels: e.texels });
 
-export const LIBRARY_FULL =
-  "The LUT library is full. Remove LUTs you no longer use from the library, then add this file again.";
+export const LIBRARY_FULL = english(
+  "The LUT library is full. Remove LUTs you no longer use from the library, then add this file again.",
+);
 
 /** What a page holds, for checking a new LUT's room against it. */
 class PageRoom {
@@ -159,7 +161,7 @@ export function createLibrary(deps: LibraryDeps): Library {
         try {
           bytes = await file.bytes();
         } catch {
-          report.refused.push({ name, reason: "The file can't be read." });
+          report.refused.push({ name, reason: english("The file can't be read.") });
           continue;
         }
         const read = await deps.prepare(name, bytes);
@@ -169,12 +171,12 @@ export function createLibrary(deps: LibraryDeps): Library {
         }
         const same = byId.get(read.hash) ?? report.added.find((e) => e.id === read.hash);
         if (same) {
-          report.refused.push({ name, reason: `It is already in the library as ${same.name}.` });
+          report.refused.push({ name, reason: english("It is already in the library as {name}.", { name: same.name }) });
           continue;
         }
         const clash = byKey.get(read.key);
         if (clash) {
-          report.refused.push({ name, reason: `Its key matches ${clash.name}'s; this file can't be told apart from it.` });
+          report.refused.push({ name, reason: english("Its key matches {name}'s; this file can't be told apart from it.", { name: clash.name }) });
           continue;
         }
         const room = rooms[pageOf(read.key)];

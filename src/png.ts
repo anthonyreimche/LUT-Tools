@@ -2,6 +2,7 @@
 // 16-bit samples to 8 and may colour-manage them, and a HaldCLUT's pixels
 // are data that must arrive exactly as written.
 
+import { english } from "./messages";
 import { crc32, deflate, inflate } from "./zlib";
 
 /** Three channels a pixel, rows from the top; a sample is data[i] / scale. */
@@ -56,7 +57,7 @@ function unfilter(raw: Uint8Array, height: number, rowBytes: number, bpp: number
           out[row + x] = v + paeth(a, b, c);
           break;
         default:
-          throw new Error(`row ${y + 1} has an unknown filter (${filter})`);
+          throw new Error(english("row {row} has an unknown filter ({filter})", { row: y + 1, filter }));
       }
     }
   }
@@ -69,7 +70,7 @@ export function isPng(bytes: Uint8Array): boolean {
 
 /** A colour PNG's pixels. Throws an Error that says what's wrong. */
 export async function decodePng(bytes: Uint8Array): Promise<RgbImage> {
-  if (!isPng(bytes)) throw new Error("it isn't a PNG file");
+  if (!isPng(bytes)) throw new Error(english("it isn't a PNG file"));
   let at = 8;
   let width = 0;
   let height = 0;
@@ -83,33 +84,33 @@ export async function decodePng(bytes: Uint8Array): Promise<RgbImage> {
     const type = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
     const start = at + 8;
     const end = start + length;
-    if (end + 4 > bytes.length) throw new Error(`the ${type} chunk is cut short`);
-    if (crc32(bytes, at + 4, end) !== u32(bytes, end)) throw new Error(`the ${type} chunk is damaged (checksum)`);
+    if (end + 4 > bytes.length) throw new Error(english("the {chunk} chunk is cut short", { chunk: type }));
+    if (crc32(bytes, at + 4, end) !== u32(bytes, end)) throw new Error(english("the {chunk} chunk is damaged (checksum)", { chunk: type }));
     const body = bytes.subarray(start, end);
     if (type === "IHDR") {
       width = u32(body, 0);
       height = u32(body, 4);
       depth = body[8];
       colourType = body[9];
-      if (body[10] !== 0 || body[11] !== 0) throw new Error("it uses an unknown compression or filter method");
-      if (body[12] !== 0) throw new Error("interlaced PNGs aren't supported; save it without interlacing");
+      if (body[10] !== 0 || body[11] !== 0) throw new Error(english("it uses an unknown compression or filter method"));
+      if (body[12] !== 0) throw new Error(english("interlaced PNGs aren't supported; save it without interlacing"));
     } else if (type === "PLTE") palette = body.slice();
     else if (type === "IDAT") idat.push(body);
     else if (type === "IEND") {
       ended = true;
       break;
-    } else if (type.charCodeAt(0) < 97) throw new Error(`it has a chunk this reader doesn't know (${type})`);
+    } else if (type.charCodeAt(0) < 97) throw new Error(english("it has a chunk this reader doesn't know ({chunk})", { chunk: type }));
     at = end + 4;
   }
-  if (!ended) throw new Error("the file is cut short");
-  if (width === 0 || height === 0) throw new Error("it has no image header");
+  if (!ended) throw new Error(english("the file is cut short"));
+  if (width === 0 || height === 0) throw new Error(english("it has no image header"));
   const channels = CHANNELS[colourType];
-  if (channels === undefined) throw new Error(`it has an unknown colour type (${colourType})`);
-  if (colourType === 0 || colourType === 4) throw new Error("it is greyscale: a HaldCLUT needs colour");
+  if (channels === undefined) throw new Error(english("it has an unknown colour type ({type})", { type: colourType }));
+  if (colourType === 0 || colourType === 4) throw new Error(english("it is greyscale: a HaldCLUT needs colour"));
   if (colourType === 3 ? depth !== 8 : depth !== 8 && depth !== 16) {
-    throw new Error(`${depth}-bit samples of this colour type aren't supported`);
+    throw new Error(english("{bits}-bit samples of this colour type aren't supported", { bits: depth }));
   }
-  if (colourType === 3 && !palette) throw new Error("its palette is missing");
+  if (colourType === 3 && !palette) throw new Error(english("its palette is missing"));
 
   const total = idat.reduce((n, c) => n + c.length, 0);
   const joined = new Uint8Array(total);
@@ -122,12 +123,12 @@ export async function decodePng(bytes: Uint8Array): Promise<RgbImage> {
   try {
     raw = await inflate(joined);
   } catch {
-    throw new Error("its image data is damaged");
+    throw new Error(english("its image data is damaged"));
   }
   const bytesPerSample = depth / 8;
   const bpp = channels * bytesPerSample;
   const rowBytes = width * bpp;
-  if (raw.length < height * (rowBytes + 1)) throw new Error("its image data is cut short");
+  if (raw.length < height * (rowBytes + 1)) throw new Error(english("its image data is cut short"));
   const rows = unfilter(raw, height, rowBytes, bpp);
 
   const count = width * height;
@@ -143,7 +144,7 @@ export async function decodePng(bytes: Uint8Array): Promise<RgbImage> {
   for (let p = 0; p < count; p++) {
     if (palette) {
       const i = rows[p] * 3;
-      if (i + 3 > palette.length) throw new Error("a pixel names a colour the palette doesn't have");
+      if (i + 3 > palette.length) throw new Error(english("a pixel names a colour the palette doesn't have"));
       data.set(palette.subarray(i, i + 3), 3 * p);
     } else {
       const s = p * bpp;

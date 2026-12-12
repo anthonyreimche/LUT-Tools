@@ -9,6 +9,7 @@
 // format is refused with the line that broke it, never read as a guess.
 
 import { MAX_SHAPER_SIZE, type Lut, type Table, type Vec3 } from "./lut";
+import { english } from "./messages";
 
 export type Parsed = { ok: true; lut: Lut; axisOrder: "red-fastest" | "blue-fastest" } | { ok: false; error: string };
 
@@ -16,24 +17,33 @@ const MAX_3D_SIZE = 256;
 
 const fail = (error: string): Parsed => ({ ok: false, error });
 
-function triple(tokens: string[], line: number, what: string): Vec3 | string {
-  if (tokens.length !== 3) return `${what} on line ${line} needs three numbers`;
+/** Three numbers: a table entry's, or with `keyword` a keyword's. */
+function triple(tokens: string[], line: number, keyword: string | null): Vec3 | string {
+  if (tokens.length !== 3) {
+    return keyword === null
+      ? english("The table entry on line {line} needs three numbers", { line })
+      : english("{keyword} on line {line} needs three numbers", { keyword, line });
+  }
   const v = tokens.map(Number);
-  if (!v.every(Number.isFinite)) return `${what} on line ${line} isn't three numbers`;
+  if (!v.every(Number.isFinite)) {
+    return keyword === null
+      ? english("The table entry on line {line} isn't three numbers", { line })
+      : english("{keyword} on line {line} isn't three numbers", { keyword, line });
+  }
   return [v[0], v[1], v[2]];
 }
 
-function range(tokens: string[], line: number, what: string): [number, number] | string {
-  if (tokens.length !== 2) return `${what} on line ${line} needs two numbers`;
+function range(tokens: string[], line: number, keyword: string): [number, number] | string {
+  if (tokens.length !== 2) return english("{keyword} on line {line} needs two numbers", { keyword, line });
   const v = tokens.map(Number);
-  if (!v.every(Number.isFinite)) return `${what} on line ${line} isn't two numbers`;
-  if (!(v[0] < v[1])) return `${what} on line ${line} must run from a lower to a higher value`;
+  if (!v.every(Number.isFinite)) return english("{keyword} on line {line} isn't two numbers", { keyword, line });
+  if (!(v[0] < v[1])) return english("{keyword} on line {line} must run from a lower to a higher value", { keyword, line });
   return [v[0], v[1]];
 }
 
-function size(tokens: string[], line: number, what: string, max: number): number | string {
+function size(tokens: string[], line: number, keyword: string, max: number): number | string {
   const n = tokens.length === 1 ? Number(tokens[0]) : NaN;
-  if (!Number.isInteger(n) || n < 2 || n > max) return `${what} on line ${line} must be a whole number from 2 to ${max}`;
+  if (!Number.isInteger(n) || n < 2 || n > max) return english("{keyword} on line {line} must be a whole number from 2 to {max}", { keyword, line, max });
   return n;
 }
 
@@ -113,8 +123,8 @@ export function parseCube(text: string, fallbackTitle: string): Parsed {
     const lineNo = i + 1;
     let line = lines[i].trim();
     if (line.startsWith("TITLE")) {
-      if (dataStarted) return fail(`TITLE on line ${lineNo} comes after the table data`);
-      if (seen.has("TITLE")) return fail(`TITLE is given twice (line ${lineNo})`);
+      if (dataStarted) return fail(english("{keyword} on line {line} comes after the table data", { keyword: "TITLE", line: lineNo }));
+      if (seen.has("TITLE")) return fail(english("{keyword} is given twice (line {line})", { keyword: "TITLE", line: lineNo }));
       seen.add("TITLE");
       const rest = line.slice(5).trim();
       const quoted = /^"([^"]*)"/.exec(rest);
@@ -130,20 +140,20 @@ export function parseCube(text: string, fallbackTitle: string): Parsed {
     if (/^[-+.\d]/.test(head)) {
       if (!dataStarted) {
         dataStarted = true;
-        if (size1 === null && size3 === null) return fail(`Table data starts on line ${lineNo} before LUT_1D_SIZE or LUT_3D_SIZE`);
+        if (size1 === null && size3 === null) return fail(english("Table data starts on line {line} before LUT_1D_SIZE or LUT_3D_SIZE", { line: lineNo }));
         values = new Float64Array(3 * ((size1 ?? 0) + (size3 ?? 0) ** 3));
       }
-      const v = triple(tokens, lineNo, "The table entry");
+      const v = triple(tokens, lineNo, null);
       if (typeof v === "string") return fail(v);
-      if (count + 3 > values.length) return fail(`The table has more entries than its size calls for (line ${lineNo})`);
+      if (count + 3 > values.length) return fail(english("The table has more entries than its size calls for (line {line})", { line: lineNo }));
       values[count++] = v[0];
       values[count++] = v[1];
       values[count++] = v[2];
       continue;
     }
-    if (!/^[A-Z][A-Z0-9_]*$/.test(head)) return fail(`Line ${lineNo} isn't a keyword or a table entry: "${line.slice(0, 40)}"`);
-    if (dataStarted) return fail(`${head} on line ${lineNo} comes after the table data`);
-    if (seen.has(head)) return fail(`${head} is given twice (line ${lineNo})`);
+    if (!/^[A-Z][A-Z0-9_]*$/.test(head)) return fail(english('Line {line} isn\'t a keyword or a table entry: "{text}"', { line: lineNo, text: line.slice(0, 40) }));
+    if (dataStarted) return fail(english("{keyword} on line {line} comes after the table data", { keyword: head, line: lineNo }));
+    if (seen.has(head)) return fail(english("{keyword} is given twice (line {line})", { keyword: head, line: lineNo }));
     seen.add(head);
     const args = tokens.slice(1);
     switch (head) {
@@ -177,25 +187,29 @@ export function parseCube(text: string, fallbackTitle: string): Parsed {
       }
       case "LUT_IN_VIDEO_RANGE":
       case "LUT_OUT_VIDEO_RANGE":
-        return fail(`${head} (line ${lineNo}): video-range LUTs aren't supported`);
+        return fail(english("{keyword} (line {line}): video-range LUTs aren't supported", { keyword: head, line: lineNo }));
       default:
         // The specification lets readers skip keywords they don't know.
         break;
     }
   }
 
-  if (size1 === null && size3 === null) return fail("The file names no LUT_1D_SIZE or LUT_3D_SIZE");
-  if (range1 && size1 === null) return fail("LUT_1D_INPUT_RANGE is given without a 1D table");
-  if (range3 && size3 === null) return fail("LUT_3D_INPUT_RANGE is given without a 3D table");
+  if (size1 === null && size3 === null) return fail(english("The file names no LUT_1D_SIZE or LUT_3D_SIZE"));
+  if (range1 && size1 === null) return fail(english("LUT_1D_INPUT_RANGE is given without a 1D table"));
+  if (range3 && size3 === null) return fail(english("LUT_3D_INPUT_RANGE is given without a 3D table"));
   const lo: Vec3 = domainMin ?? [0, 0, 0];
   const hi: Vec3 = domainMax ?? [1, 1, 1];
   for (let a = 0; a < 3; a++) {
-    if (!(lo[a] < hi[a])) return fail("DOMAIN_MIN must be below DOMAIN_MAX in every channel");
+    if (!(lo[a] < hi[a])) return fail(english("DOMAIN_MIN must be below DOMAIN_MAX in every channel"));
   }
   const expected = (size1 ?? 0) + (size3 ?? 0) ** 3;
   const found = count / 3;
   if (found !== expected) {
-    return fail(`The table has ${found} entries where its size${size1 && size3 ? "s call" : " calls"} for ${expected}`);
+    return fail(
+      size1 && size3
+        ? english("The table has {count} entries where its sizes call for {expected}", { count: found, expected })
+        : english("The table has {count} entries where its size calls for {expected}", { count: found, expected }),
+    );
   }
 
   const table = (n: number, from: number, entries: number, r: [number, number] | null): Table => ({

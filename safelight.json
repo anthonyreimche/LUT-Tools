@@ -1,7 +1,7 @@
 {
   "id": "lut-tools",
   "name": "LUT Tools",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "Apply 3D and 1D LUTs (.cube) and HaldCLUT film simulations from a library kept across projects, and export a photo's look as a .cube or a HaldCLUT.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
@@ -9,5 +9,8 @@
   "categories": ["Develop", "Color"],
   "keywords": ["lut", "3d lut", "cube", "haldclut", "hald", "film simulation", "look", "colour grading", "export lut"],
   "repository": "anthonyreimche/LUT-Tools",
-  "minAppVersion": "3.2.10"
+  "minAppVersion": "3.2.11",
+  "languages": {
+    "available": ["en", "fr", "de", "zh-Hans", "zh-Hant"]
+  }
 }

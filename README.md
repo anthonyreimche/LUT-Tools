@@ -84,6 +84,10 @@ graphics card the first time a photo needs a LUT from it. Adding a folder of
 LUTs reads the files in the background, so Safelight stays responsive while
 it works.
 
+## Languages
+
+From 1.1.0, on Safelight 3.2.11 or newer, the panel and what it says about a file it couldn't add follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names, the comments written into an exported .cube and the exported file's name stay in English.
+
 ## Licence
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

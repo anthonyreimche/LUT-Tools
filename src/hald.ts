@@ -5,6 +5,7 @@
 // changes nothing; a look applied to it gives the look's table.
 
 import { MAX_CUBE_SIZE, cubeFrom, sampleLattice, type Lut, type Table } from "./lut";
+import { english } from "./messages";
 import type { RgbImage } from "./png";
 
 export const MIN_HALD_LEVEL = 2;
@@ -58,15 +59,18 @@ export function haldToLut(image: RgbImage, title: string): { ok: true; lut: Lut;
   if (level === null) {
     return {
       ok: false,
-      error: `A ${image.width} × ${image.height} image isn't a HaldCLUT: it must be square, ${MIN_HALD_LEVEL ** 3} to ${MAX_HALD_LEVEL ** 3} pixels a side, a whole number cubed`,
+      error: english(
+        "A {width} × {height} image isn't a HaldCLUT: it must be square, {min} to {max} pixels a side, a whole number cubed",
+        { width: image.width, height: image.height, min: MIN_HALD_LEVEL ** 3, max: MAX_HALD_LEVEL ** 3 },
+      ),
     };
   }
   const size = level * level;
   for (let i = 0; i < image.data.length; i++) {
-    if (!Number.isFinite(image.data[i])) return { ok: false, error: "The image has pixels that aren't numbers" };
+    if (!Number.isFinite(image.data[i])) return { ok: false, error: english("The image has pixels that aren't numbers") };
   }
   if (gridCorrelation(image, size) < MIN_GRID_CORRELATION) {
-    return { ok: false, error: "The image is the size of a HaldCLUT, but its pixels don't follow a HaldCLUT's colour grid" };
+    return { ok: false, error: english("The image is the size of a HaldCLUT, but its pixels don't follow a HaldCLUT's colour grid") };
   }
   let cube: Table;
   if (size <= MAX_CUBE_SIZE) {

@@ -24,6 +24,7 @@
 // edge, as the stage itself continues past a domain.
 
 import { sampleLattice, type Table, type Vec3 } from "./lut";
+import { english } from "./messages";
 import { BAKE_STAGE_ID, EXT_ID } from "./params";
 import { bakeKey } from "./stage";
 import type { DevelopParams, FloatFrame, ProcessingStageContribution } from "./safelight";
@@ -321,7 +322,7 @@ async function renderGrid(
   const out = new Float64Array(3 * nodes);
   for (let start = 0; start < nodes; start += perTile) {
     const frame = await render(params, { ...bag, ...gridPatch(size, layout, start) });
-    if (!frame) throw new Error("the photo couldn't be rendered");
+    if (!frame) throw new Error(english("the photo couldn't be rendered"));
     const cells = readCells(frame, layout, flipped);
     out.set(cells.subarray(0, 3 * Math.min(perTile, nodes - start)), 3 * start);
     onTile();
@@ -352,10 +353,10 @@ export async function bakeLook(
   onProgress: (fraction: number) => void,
 ): Promise<BakeResult> {
   const probe = await render(plan.plain.params, { ...plan.plain.bag, ...gridPatch(size, { cellsX: 1, cellsY: 1 }, 0) });
-  if (!probe) throw new Error("the photo couldn't be rendered");
+  if (!probe) throw new Error(english("the photo couldn't be rendered"));
   const layout = gridLayout(probe.width, probe.height);
   const first = await render(plan.plain.params, { ...plan.plain.bag, ...gridPatch(size, layout, 0) });
-  if (!first) throw new Error("the photo couldn't be rendered");
+  if (!first) throw new Error(english("the photo couldn't be rendered"));
   const flipped = isFlipped(first, layout, size);
   const tiles = Math.ceil(size ** 3 / (layout.cellsX * layout.cellsY));
   let done = 0;

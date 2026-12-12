@@ -4,6 +4,7 @@
 import { parseCube } from "./cube";
 import { haldToLut } from "./hald";
 import { MAX_CUBE_SIZE, resampleCube, type Lut, type Table } from "./lut";
+import { english } from "./messages";
 import { decodePng, isPng, type RgbImage } from "./png";
 import { decodeTiff, isTiff } from "./tiff";
 
@@ -48,32 +49,32 @@ export async function readLutFile(fileName: string, bytes: Uint8Array, decodeJpe
     try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
-      return { ok: false, error: "The file isn't text, so it can't be a .cube LUT" };
+      return { ok: false, error: english("The file isn't text, so it can't be a .cube LUT") };
     }
     const parsed = parseCube(text, title);
     if (!parsed.ok) return parsed;
     lut = parsed.lut;
     format = "cube";
-    if (parsed.axisOrder === "blue-fastest") notes.push("Its entries run blue fastest; read in that order.");
+    if (parsed.axisOrder === "blue-fastest") notes.push(english("Its entries run blue fastest; read in that order."));
   } else {
     let image: RgbImage;
     try {
       if (isPng(bytes)) image = await decodePng(bytes);
       else if (isTiff(bytes)) image = await decodeTiff(bytes);
       else if (isJpeg(bytes)) image = await decodeJpeg(bytes);
-      else return { ok: false, error: "The file isn't a .cube LUT or a PNG, TIFF or JPEG HaldCLUT" };
+      else return { ok: false, error: english("The file isn't a .cube LUT or a PNG, TIFF or JPEG HaldCLUT") };
     } catch (err) {
-      return { ok: false, error: `The image can't be read: ${err instanceof Error ? err.message : String(err)}` };
+      return { ok: false, error: english("The image can't be read: {reason}", { reason: err instanceof Error ? err.message : String(err) }) };
     }
     const hald = haldToLut(image, title);
     if (!hald.ok) return hald;
     lut = hald.lut;
     format = "hald";
-    if (hald.level * hald.level > MAX_CUBE_SIZE) notes.push(`Level ${hald.level} is resampled to ${MAX_CUBE_SIZE} nodes an axis.`);
+    if (hald.level * hald.level > MAX_CUBE_SIZE) notes.push(english("Level {level} is resampled to {size} nodes an axis.", { level: hald.level, size: MAX_CUBE_SIZE }));
   }
-  if (!finite(lut.shaper) || !finite(lut.cube)) return { ok: false, error: "The table holds values that aren't numbers" };
+  if (!finite(lut.shaper) || !finite(lut.cube)) return { ok: false, error: english("The table holds values that aren't numbers") };
   if (lut.cube && lut.cube.size > MAX_CUBE_SIZE) {
-    notes.push(`Its ${lut.cube.size}-node table is resampled to ${MAX_CUBE_SIZE} nodes an axis.`);
+    notes.push(english("Its {nodes}-node table is resampled to {size} nodes an axis.", { nodes: lut.cube.size, size: MAX_CUBE_SIZE }));
     lut = { ...lut, cube: resampleCube(lut.cube, MAX_CUBE_SIZE) };
   }
   return { ok: true, lut, format, hash: await sha256Hex(bytes), notes };
@@ -87,7 +88,7 @@ export const browserJpegDecoder: JpegDecoder = async (bytes) => {
   });
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas to decode it on");
+  if (!ctx) throw new Error(english("no canvas to decode it on"));
   ctx.drawImage(bitmap, 0, 0);
   const rgba = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
   const data = new Uint8Array(bitmap.width * bitmap.height * 3);

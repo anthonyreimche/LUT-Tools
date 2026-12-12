@@ -3,6 +3,7 @@
 // LZW, Deflate or PackBits, with or without horizontal differencing.
 
 import type { RgbImage } from "./png";
+import { english } from "./messages";
 import { inflate } from "./zlib";
 
 const TAG = {
@@ -93,7 +94,7 @@ export function lzwDecode(input: Uint8Array, expected: number): Uint8Array {
       continue;
     }
     if (old === -1) {
-      if (code > 255) throw new Error("its LZW data is damaged");
+      if (code > 255) throw new Error(english("its LZW data is damaged"));
       emit(code);
     } else if (code < next) {
       emit(code);
@@ -101,7 +102,7 @@ export function lzwDecode(input: Uint8Array, expected: number): Uint8Array {
     } else if (code === next) {
       add(old, first[old]);
       emit(code);
-    } else throw new Error("its LZW data is damaged");
+    } else throw new Error(english("its LZW data is damaged"));
     old = code;
   }
   return out.subarray(0, pos);
@@ -125,32 +126,32 @@ export function packBitsDecode(input: Uint8Array, expected: number): Uint8Array 
 
 /** The first image's pixels. Throws an Error that says what's wrong. */
 export async function decodeTiff(bytes: Uint8Array): Promise<RgbImage> {
-  if (!isTiff(bytes)) throw new Error("it isn't a TIFF file");
+  if (!isTiff(bytes)) throw new Error(english("it isn't a TIFF file"));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const little = bytes[0] === 0x49;
   const u16 = (at: number) => view.getUint16(at, little);
   const u32 = (at: number) => view.getUint32(at, little);
   const ifd = u32(4);
-  if (ifd + 2 > bytes.length) throw new Error("the file is cut short");
+  if (ifd + 2 > bytes.length) throw new Error(english("the file is cut short"));
   const count = u16(ifd);
   const tags = new Map<number, number[]>();
   for (let e = 0; e < count; e++) {
     const at = ifd + 2 + 12 * e;
-    if (at + 12 > bytes.length) throw new Error("the file is cut short");
+    if (at + 12 > bytes.length) throw new Error(english("the file is cut short"));
     const tag = u16(at);
     const type = u16(at + 2);
     const n = u32(at + 4);
     const size = TYPE_SIZE[type] ?? 0;
     if (type !== 3 && type !== 4) continue;
     const base = size * n <= 4 ? at + 8 : u32(at + 8);
-    if (base + size * n > bytes.length) throw new Error("the file is cut short");
+    if (base + size * n > bytes.length) throw new Error(english("the file is cut short"));
     const values: number[] = [];
     for (let k = 0; k < n; k++) values.push(type === 3 ? u16(base + 2 * k) : u32(base + 4 * k));
     tags.set(tag, values);
   }
   const one = (tag: number, fallback?: number): number => {
     const v = tags.get(tag)?.[0] ?? fallback;
-    if (v === undefined) throw new Error(`it lacks a required field (tag ${tag})`);
+    if (v === undefined) throw new Error(english("it lacks a required field (tag {tag})", { tag }));
     return v;
   };
   const width = one(TAG.width);
@@ -161,17 +162,23 @@ export async function decodeTiff(bytes: Uint8Array): Promise<RgbImage> {
   const compression = one(TAG.compression, 1);
   const predictor = one(TAG.predictor, 1);
   const format = one(TAG.sampleFormat, 1);
-  if (tags.has(TAG.tileWidth)) throw new Error("tiled TIFFs aren't supported; save it in strips");
-  if (one(TAG.planar, 1) !== 1) throw new Error("TIFFs with separate colour planes aren't supported");
-  if (one(TAG.photometric, 2) !== 2 || samples < 3) throw new Error("it isn't an RGB image");
-  if (bitsAll.some((b) => b !== bits)) throw new Error("its channels have different bit depths");
+  if (tags.has(TAG.tileWidth)) throw new Error(english("tiled TIFFs aren't supported; save it in strips"));
+  if (one(TAG.planar, 1) !== 1) throw new Error(english("TIFFs with separate colour planes aren't supported"));
+  if (one(TAG.photometric, 2) !== 2 || samples < 3) throw new Error(english("it isn't an RGB image"));
+  if (bitsAll.some((b) => b !== bits)) throw new Error(english("its channels have different bit depths"));
   const kind = format === 3 && bits === 32 ? "float" : format === 1 && (bits === 8 || bits === 16) ? "uint" : null;
-  if (!kind) throw new Error(`${bits}-bit ${format === 3 ? "floating-point" : "integer"} samples aren't supported`);
-  if (predictor !== 1 && !(predictor === 2 && kind === "uint")) throw new Error("its predictor isn't supported");
+  if (!kind) {
+    throw new Error(
+      format === 3
+        ? english("{bits}-bit floating-point samples aren't supported", { bits })
+        : english("{bits}-bit integer samples aren't supported", { bits }),
+    );
+  }
+  if (predictor !== 1 && !(predictor === 2 && kind === "uint")) throw new Error(english("its predictor isn't supported"));
 
   const offsets = tags.get(TAG.stripOffsets);
   const counts = tags.get(TAG.stripBytes);
-  if (!offsets || !counts || offsets.length !== counts.length) throw new Error("its strips are missing");
+  if (!offsets || !counts || offsets.length !== counts.length) throw new Error(english("its strips are missing"));
   const rowsPerStrip = Math.min(one(TAG.rowsPerStrip, height), height);
   const bytesPerSample = bits / 8;
   const rowBytes = width * samples * bytesPerSample;
@@ -180,7 +187,7 @@ export async function decodeTiff(bytes: Uint8Array): Promise<RgbImage> {
     const rows = Math.min(rowsPerStrip, height - s * rowsPerStrip);
     if (rows <= 0) break;
     const want = rows * rowBytes;
-    if (offsets[s] + counts[s] > bytes.length) throw new Error("a strip runs past the end of the file");
+    if (offsets[s] + counts[s] > bytes.length) throw new Error(english("a strip runs past the end of the file"));
     const src = bytes.subarray(offsets[s], offsets[s] + counts[s]);
     let strip: Uint8Array;
     if (compression === 1) strip = src;
@@ -189,11 +196,11 @@ export async function decodeTiff(bytes: Uint8Array): Promise<RgbImage> {
       try {
         strip = await inflate(src);
       } catch {
-        throw new Error("its Deflate data is damaged");
+        throw new Error(english("its Deflate data is damaged"));
       }
     } else if (compression === 32773) strip = packBitsDecode(src, want);
-    else throw new Error(`its compression (${compression}) isn't supported`);
-    if (strip.length < want) throw new Error("a strip is cut short");
+    else throw new Error(english("its compression ({compression}) isn't supported", { compression }));
+    if (strip.length < want) throw new Error(english("a strip is cut short"));
     raw.set(strip.subarray(0, want), s * rowsPerStrip * rowBytes);
   }
 

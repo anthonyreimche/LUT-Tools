@@ -5,8 +5,13 @@
 // The photo's edit is a param bag in a zustand store, so a panel re-renders
 // when it changes. Reads fall back to the defaults of the registered stages'
 // uniforms, as Safelight's do. Core's Slider and the UI kit are plain
-// elements that keep their props, so a test can drive them.
+// elements that keep their props, so a test can drive them. api.i18n speaks
+// the language it is given from that locale file's messages, English by
+// default (with en.json's plural forms), and records every key it is asked for.
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as React from "react";
 import { create } from "zustand";
 import type {
@@ -54,9 +59,36 @@ export interface Rig {
   /** Opens `photoId`'s edit in Develop, its id and param bag in one update, as
    *  core's develop store does. */
   loadEdit(photoId: string, params: Record<string, unknown>): void;
+  /** Every key the extension asked api.i18n for. */
+  asked: Set<string>;
 }
 
-export function fakeApi(initial: Record<string, unknown> = {}): Rig {
+/** A locale file's message: text, or one text per plural category. */
+export type Message = string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>);
+
+type Values = Readonly<Record<string, string | number>>;
+
+/** Picks the plural form by `count` and fills `{name}` placeholders, the way core does. */
+function format(message: Message, values: Values | undefined, language: string): string {
+  const count = values?.count;
+  const text = typeof message === "string" ? message : typeof count === "number" ? (message[new Intl.PluralRules(language).select(count)] ?? message.other) : message.other;
+  return text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
+}
+
+const LOCALES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "locales");
+
+/** A locale file of the extension's, by its language code. */
+export const locale = (code: string): Record<string, Message> => JSON.parse(readFileSync(join(LOCALES, `${code}.json`), "utf8"));
+
+export function fakeApi(
+  initial: Record<string, unknown> = {},
+  { language = "en", messages = language === "en" ? locale("en") : {} }: { language?: string; messages?: Record<string, Message> } = {},
+): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Values): string => {
+    asked.add(key);
+    return format(messages[key] ?? key, values, language);
+  };
   const panels: PanelContribution[] = [];
   const stages: ProcessingStageContribution[] = [];
   const unregistered: string[] = [];
@@ -193,6 +225,13 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       if (tex) textures.set(filed, tex);
       else textures.delete(filed);
     },
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     components: { Slider, ContextMenu },
     ui: {
       Button,
@@ -244,6 +283,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     menu: () => menuProps,
     setPhoto: (active) => photo.setState({ active }),
     loadEdit: (developId, params) => photo.setState({ developId, params: { ...params } }),
+    asked,
   };
 }
 

@@ -3,6 +3,7 @@
 
 import { bakeLook, planBake, type FrameRenderer } from "./bake";
 import { lookFile, type ExportFormat } from "./export-file";
+import { english } from "./messages";
 import { baseName } from "./read-file";
 import type { CatalogPhoto, ProcessingStageContribution, SafelightAPI } from "./safelight";
 
@@ -23,7 +24,7 @@ export async function exportLook(
   onProgress: (fraction: number) => void,
 ): Promise<ExportedLook> {
   const dev = api.stores.useDevelopStore.getState();
-  if (dev.photoId !== photo.id) throw new Error("the photo isn't open in Develop");
+  if (dev.photoId !== photo.id) throw new Error(english("the photo isn't open in Develop"));
   const plan = planBake(
     { params: dev.params, bag: dev.paramBag, stages, asShotTemperature: photo.exif.colorTemperature },
     {

@@ -6,9 +6,11 @@ import { ENCODINGS, isEncoding, type EncodingId } from "./encoding";
 import { EXPORT_FORMATS, download, formatById, type ExportFormatId } from "./export-file";
 import { exportLook } from "./exporter";
 import type { Library } from "./library";
+import { translateMessage } from "./messages";
 import { NAME_KEY, applyPatch, readLook, removePatch, settingsPatch, type LookSettings, type PhotoLook } from "./params";
 import { hasLutExtension } from "./read-file";
 import { React, api } from "./rt";
+import type { SafelightAPI } from "./safelight";
 import type { StoredLut } from "./store";
 import { cls } from "./styles";
 
@@ -33,7 +35,9 @@ export function previewValues(entry: StoredLut, strength: number): Record<string
   return values;
 }
 
-const ENCODING_OPTIONS = ENCODINGS.map((e) => ({ value: String(e.id), label: e.label }));
+type Translate = ReturnType<SafelightAPI["i18n"]["useT"]>;
+
+const encodingOptions = (t: Translate) => ENCODINGS.map((e) => ({ value: String(e.id), label: t(e.label) }));
 
 function groupsOf(entries: readonly StoredLut[], query: string): { folder: string; items: StoredLut[] }[] {
   const q = query.trim().toLowerCase();
@@ -47,17 +51,17 @@ function groupsOf(entries: readonly StoredLut[], query: string): { folder: strin
   return [...groups].map(([folder, items]) => ({ folder, items }));
 }
 
-async function reportAdded(report: Awaited<ReturnType<Library["add"]>>): Promise<void> {
+async function reportAdded(report: Awaited<ReturnType<Library["add"]>>, t: Translate): Promise<void> {
   if (report.refused.length === 0 && report.notes.length === 0) return;
   const lines: string[] = [];
-  if (report.added.length > 0) lines.push(`Added ${report.added.length} LUT${report.added.length === 1 ? "" : "s"}.`);
-  for (const n of report.notes) lines.push(`${n.name}: ${n.note}`);
+  if (report.added.length > 0) lines.push(t("Added {count} LUTs.", { count: report.added.length }));
+  for (const n of report.notes) lines.push(t("{file}: {reason}", { file: n.name, reason: translateMessage(n.note, t) }));
   if (report.refused.length > 0) {
-    lines.push(`${report.refused.length === 1 ? "One file wasn't" : `${report.refused.length} files weren't`} added:`);
-    for (const r of report.refused.slice(0, 12)) lines.push(`${r.name}: ${r.reason}`);
-    if (report.refused.length > 12) lines.push(`…and ${report.refused.length - 12} more.`);
+    lines.push(t("{count} files weren't added:", { count: report.refused.length }));
+    for (const r of report.refused.slice(0, 12)) lines.push(t("{file}: {reason}", { file: r.name, reason: translateMessage(r.reason, t) }));
+    if (report.refused.length > 12) lines.push(t("…and {count} more.", { count: report.refused.length - 12 }));
   }
-  await api.ui.alertDialog({ title: report.added.length > 0 ? "LUTs added" : "No LUTs added", message: lines.join("\n") });
+  await api.ui.alertDialog({ title: report.added.length > 0 ? t("LUTs added") : t("No LUTs added"), message: lines.join("\n") });
 }
 
 /** Keeps the library's remembered encodings for the applied LUT in step with
@@ -85,6 +89,7 @@ function CurrentLook({ library, look, state }: { library: Library; look: PhotoLo
   const { Select, Button, Field, Stack, Row } = api.ui;
   const { Slider } = api.components;
   const scope = api.develop.useParamScope();
+  const t = api.i18n.useT();
   const set = (s: LookSettings, commit: { label: string; detail: string } | null) => {
     scope.setParams(settingsPatch(look.key, s));
     if (commit) scope.commit(commit.label, { detail: commit.detail });
@@ -100,24 +105,26 @@ function CurrentLook({ library, look, state }: { library: Library; look: PhotoLo
     scope.commit("Remove LUT", { detail: (state.kind === "applied" ? state.entry.name : state.kind === "missing" ? state.name : null) ?? undefined });
   };
 
-  if (state.kind === "none") return <p className={cls.note}>No LUT on this photo.</p>;
+  if (state.kind === "none") return <p className={cls.note}>{t("No LUT on this photo.")}</p>;
   return (
     <Stack gap={6}>
       {state.kind === "missing" ? (
         <div className={cls.warning} role="status">
-          {state.name ? `“${state.name}”` : "This photo's LUT"} isn't in the LUT library, so the photo is drawn without it.
+          {state.name
+            ? t("“{name}” isn't in the LUT library, so the photo is drawn without it.", { name: state.name })
+            : t("This photo's LUT isn't in the LUT library, so the photo is drawn without it.")}
         </div>
       ) : null}
       <Row gap={6} justify="space-between">
         <span className={cls.name}>
-          {state.kind === "applied" ? state.entry.name : (state.name ?? "Missing LUT")}
+          {state.kind === "applied" ? state.entry.name : (state.name ?? t("Missing LUT"))}
         </span>
         <Button size="sm" variant="ghost" onClick={remove}>
-          Remove
+          {t("Remove")}
         </Button>
       </Row>
       <Slider
-        label="Strength"
+        label={t("Strength")}
         value={Math.round(look.settings.strength * 100)}
         min={0}
         max={100}
@@ -126,21 +133,21 @@ function CurrentLook({ library, look, state }: { library: Library; look: PhotoLo
         onChange={(v) => set({ ...look.settings, strength: v / 100 }, null)}
         onCommit={() => scope.commit("LUT strength", { detail: `Strength ${Math.round(look.settings.strength * 100)}%` })}
       />
-      <Field label="Input">
+      <Field label={t("Input")}>
         <Select
-          title="The encoding the LUT expects. Most looks and film simulations expect sRGB."
-          ariaLabel="LUT input encoding"
+          title={t("The encoding the LUT expects. Most looks and film simulations expect sRGB.")}
+          ariaLabel={t("LUT input encoding")}
           value={String(look.settings.inEnc)}
-          options={ENCODING_OPTIONS}
+          options={encodingOptions(t)}
           onChange={(v) => setEncoding("inEnc", v)}
         />
       </Field>
-      <Field label="Output">
+      <Field label={t("Output")}>
         <Select
-          title="The encoding the LUT produces."
-          ariaLabel="LUT output encoding"
+          title={t("The encoding the LUT produces.")}
+          ariaLabel={t("LUT output encoding")}
           value={String(look.settings.outEnc)}
-          options={ENCODING_OPTIONS}
+          options={encodingOptions(t)}
           onChange={(v) => setEncoding("outEnc", v)}
         />
       </Field>
@@ -168,11 +175,12 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
   const { Button, TextInput, List, ListRow, ListGroup } = api.ui;
   const { ContextMenu } = api.components;
   const scope = api.develop.useParamScope();
+  const t = api.i18n.useT();
   const [query, setQuery] = React.useState("");
   const [collapsed, setCollapsed] = React.useState<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = React.useState<string | null>(null);
   const [menu, setMenu] = React.useState<{ x: number; y: number; entry?: StoredLut; folder?: string } | null>(null);
-  const [adding, setAdding] = React.useState<string | null>(null);
+  const [adding, setAdding] = React.useState<{ done: number; total: number } | null>(null);
   const filesRef = React.useRef<HTMLInputElement>(null);
   const folderRef = React.useRef<HTMLInputElement>(null);
 
@@ -202,23 +210,25 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
     try {
       const report = await library.add(
         files.map((f) => ({ path: f.webkitRelativePath || f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })),
-        (done, total) => setAdding(done < total ? `Adding ${done + 1} of ${total}…` : null),
+        (done, total) => setAdding(done < total ? { done: done + 1, total } : null),
       );
-      await reportAdded(report);
+      await reportAdded(report, t);
     } finally {
       setAdding(null);
     }
   };
 
-  const removeEntries = async (entries: readonly StoredLut[], what: string) => {
+  const removeEntries = async (entries: readonly StoredLut[], title: string) => {
     const sure = await api.ui.confirmDialog({
-      title: `Remove ${what} from the library?`,
-      message: "Photos that use it keep their settings but are drawn without it, and say so, until you add the file again.",
-      confirmLabel: "Remove",
+      title,
+      message: t("Photos that use it keep their settings but are drawn without it, and say so, until you add the file again."),
+      confirmLabel: t("Remove"),
       variant: "danger",
     });
     if (sure) await library.remove(entries.map((e) => e.id));
   };
+
+  const removeOne = (entry: StoredLut) => void removeEntries([entry], t("Remove “{name}” from the library?", { name: entry.name }));
 
   const groups = groupsOf(library.entries(), query);
   const renderEntry = (entry: StoredLut) => (
@@ -237,34 +247,34 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
       onRename={(name) => void library.rename(entry.id, name)}
       renaming={renaming === entry.id}
       onRenamingChange={(on) => setRenaming(on ? entry.id : null)}
-      onRemove={() => void removeEntries([entry], `“${entry.name}”`)}
-      removeLabel={`Remove ${entry.name} from the library`}
+      onRemove={() => removeOne(entry)}
+      removeLabel={t("Remove {name} from the library", { name: entry.name })}
     />
   );
 
   return (
     <div>
       <div className={cls.toolbar}>
-        <Button variant="secondary" size="sm" style={TOOL} title={ADD_TIP} disabled={adding !== null} onClick={() => filesRef.current?.click()}>
-          Add files…
+        <Button variant="secondary" size="sm" style={TOOL} title={t(ADD_TIP)} disabled={adding !== null} onClick={() => filesRef.current?.click()}>
+          {t("Add files…")}
         </Button>
-        <Button variant="secondary" size="sm" style={TOOL} title={ADD_TIP} disabled={adding !== null} onClick={() => folderRef.current?.click()}>
-          Add folder…
+        <Button variant="secondary" size="sm" style={TOOL} title={t(ADD_TIP)} disabled={adding !== null} onClick={() => folderRef.current?.click()}>
+          {t("Add folder…")}
         </Button>
       </div>
       {adding ? (
         <p className={cls.note} role="status">
-          {adding}
+          {t("Adding {done} of {total}…", adding)}
         </p>
       ) : null}
       <input ref={filesRef} type="file" multiple accept=".cube,.png,.tif,.tiff,.jpg,.jpeg" style={{ display: "none" }} onChange={(e) => void addFrom(e.currentTarget)} />
       <input ref={folderRef} type="file" style={{ display: "none" }} onChange={(e) => void addFrom(e.currentTarget)} />
       {library.entries().length === 0 ? (
-        <p className={cls.empty}>The library is empty.</p>
+        <p className={cls.empty}>{t("The library is empty.")}</p>
       ) : (
         <>
-          <TextInput className={cls.search} type="search" placeholder="Search LUTs" aria-label="Search LUTs" value={query} onChange={setQuery} />
-          {groups.length === 0 ? <p className={cls.empty}>No LUT matches.</p> : null}
+          <TextInput className={cls.search} type="search" placeholder={t("Search LUTs")} aria-label={t("Search LUTs")} value={query} onChange={setQuery} />
+          {groups.length === 0 ? <p className={cls.empty}>{t("No LUT matches.")}</p> : null}
           <div
             onMouseLeave={() => preview(null)}
             onContextMenu={(e) => {
@@ -274,7 +284,7 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
               setMenu({ x: e.clientX, y: e.clientY, folder });
             }}
           >
-            <List ariaLabel="LUT library">
+            <List ariaLabel={t("LUT library")}>
               {groups.map(({ folder, items }) =>
                 folder === "" ? (
                   items.map(renderEntry)
@@ -310,17 +320,18 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
           items={
             menu.entry
               ? [
-                  { label: "Rename…", onClick: () => menu.entry && setRenaming(menu.entry.id) },
+                  { label: t("Rename…"), onClick: () => menu.entry && setRenaming(menu.entry.id) },
                   "separator",
-                  { label: "Remove from library", danger: true, onClick: () => menu.entry && void removeEntries([menu.entry], `“${menu.entry.name}”`) },
+                  { label: t("Remove from library"), danger: true, onClick: () => menu.entry && removeOne(menu.entry) },
                 ]
               : [
                   {
-                    label: "Remove folder from library",
+                    label: t("Remove folder from library"),
                     danger: true,
                     onClick: () => {
-                      const items = library.entries().filter((e) => e.folder === menu.folder);
-                      void removeEntries(items, `${items.length} LUT${items.length === 1 ? "" : "s"} in “${menu.folder}”`);
+                      const folder = menu.folder ?? "";
+                      const items = library.entries().filter((e) => e.folder === folder);
+                      void removeEntries(items, t("Remove {count} LUTs in “{folder}” from the library?", { count: items.length, folder }));
                     },
                   },
                 ]
@@ -336,18 +347,19 @@ export const NEARLY_FULL = 0.9;
 
 function LibraryRoom({ count, usage }: { count: number; usage: number }) {
   const { ProgressBar, Stack } = api.ui;
+  const t = api.i18n.useT();
   const percent = Math.min(100, Math.ceil(usage * 100));
   return (
     <Stack gap={4}>
       <p className={cls.note} style={{ marginTop: 6 }}>
-        {count} LUT{count === 1 ? "" : "s"}, library {percent}% full
+        {t("{count} LUTs, library {percent}% full", { count, percent })}
       </p>
-      <div title="Remove LUTs you no longer use to make room for more. A 33-point LUT takes about an eighth of the room of a 65-point one.">
+      <div title={t("Remove LUTs you no longer use to make room for more. A 33-point LUT takes about an eighth of the room of a 65-point one.")}>
         <ProgressBar value={Math.min(1, usage)} />
       </div>
       {usage >= NEARLY_FULL ? (
         <p className={cls.warning} role="status">
-          {usage >= 1 ? "The library is full." : "The library is nearly full."}
+          {usage >= 1 ? t("The library is full.") : t("The library is nearly full.")}
         </p>
       ) : null}
     </Stack>
@@ -358,6 +370,7 @@ function ExportLook() {
   const { Select, Button, Stack, ProgressBar } = api.ui;
   const photo = api.catalog.useActivePhoto();
   const stages = api.registry.use((s) => s.processingStages);
+  const t = api.i18n.useT();
   const [format, setFormat] = React.useState<ExportFormatId>("cube-33");
   const [progress, setProgress] = React.useState<number | null>(null);
   const [result, setResult] = React.useState<{ photoId: string; text: string } | null>(null);
@@ -373,11 +386,11 @@ function ExportLook() {
       download(out.blob, out.fileName);
       say(
         out.leftOut.length > 0
-          ? `Saved ${out.fileName}. A LUT can only hold colour and tone, so it leaves out: ${out.leftOut.join(", ")}.`
-          : `Saved ${out.fileName}.`,
+          ? t("Saved {file}. A LUT can only hold colour and tone, so it leaves out: {list}.", { file: out.fileName, list: out.leftOut.join(", ") })
+          : t("Saved {file}.", { file: out.fileName }),
       );
     } catch (err) {
-      say(`The look couldn't be exported: ${err instanceof Error ? err.message : String(err)}.`);
+      say(t("The look couldn't be exported: {reason}.", { reason: translateMessage(err instanceof Error ? err.message : String(err), t) }));
     } finally {
       setProgress(null);
     }
@@ -385,16 +398,16 @@ function ExportLook() {
 
   return (
     <Stack gap={6}>
-      <Select ariaLabel="LUT format" value={format} options={EXPORT_FORMATS.map((f) => ({ value: f.id, label: f.label }))} onChange={(v) => setFormat(formatById(v).id)} />
+      <Select ariaLabel={t("LUT format")} value={format} options={EXPORT_FORMATS.map((f) => ({ value: f.id, label: t(f.label) }))} onChange={(v) => setFormat(formatById(v).id)} />
       <Button
         size="sm"
         variant="secondary"
         full
-        title="Saves this photo's colour and tone as a LUT, sRGB in and out."
+        title={t("Saves this photo's colour and tone as a LUT, sRGB in and out.")}
         disabled={!photo || progress !== null}
         onClick={() => void run()}
       >
-        Export look as LUT…
+        {t("Export look as LUT…")}
       </Button>
       {progress !== null ? <ProgressBar value={progress} /> : null}
       {note ? (
@@ -410,16 +423,17 @@ export function LutPanel({ library }: { library: Library }) {
   useLibrary(library);
   const { Section, Stack } = api.ui;
   const scope = api.develop.useParamScope();
+  const t = api.i18n.useT();
   const look = readLook((k) => scope.getParam(k));
   const state = lookState(look, library);
   return (
     <div style={{ padding: 12 }}>
       <Stack gap={10}>
         <CurrentLook library={library} look={look} state={state} />
-        <Section title="Library">
+        <Section title={t("Library")}>
           <LibraryList library={library} look={look} current={state.kind === "applied" ? state.entry : null} />
         </Section>
-        <Section title="Export">
+        <Section title={t("Export")}>
           <ExportLook />
         </Section>
       </Stack>
