@@ -20,7 +20,7 @@ const TRUNCATE = "overflow: hidden; text-overflow: ellipsis; white-space: nowrap
 
 export function lutCss(t: UITokens): string {
   return `
-:where(.${cls.toolbar}) { margin-bottom: 0.5rem; display: flex; gap: 0.25rem; }
+:where(.${cls.toolbar}) { margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 :where(.${cls.search}) { margin-bottom: 0.5rem; }
 :where(.${cls.name}) { min-width: 0; font-size: ${t.textSm}; color: ${t.textPrimary}; ${TRUNCATE} }
 :where(.${cls.empty}) { font-size: ${t.textXs}; color: ${t.textMuted}; }

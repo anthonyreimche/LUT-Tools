@@ -7,12 +7,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeCube } from "../src/cube";
 import { cubeFrom } from "../src/lut";
 import { createLibrary, type Library } from "../src/library";
-import { LutPanel, NEARLY_FULL, previewValues } from "../src/Panel";
+import { ADD_BUTTON, LutPanel, NEARLY_FULL, previewValues } from "../src/Panel";
 import { pageName, pageOf } from "../src/pack";
 import { NAME_KEY, PAGE_KEY, applyPatch, idToUniform, qualified } from "../src/params";
 import { inlinePreparer } from "../src/prepare";
 import { initRuntime } from "../src/rt";
 import { memoryStore } from "../src/store";
+import { lutCss } from "../src/styles";
 import { fakeApi, type Rig } from "./support/fake-api";
 
 vi.mock("../src/exporter", () => ({
@@ -75,6 +76,11 @@ describe("the LUT panel", () => {
     render(<LutPanel library={library} />);
     expect(screen.getByText("The library is empty.")).toBeTruthy();
     for (const label of ["Add files…", "Add folder…"]) expect(screen.getByText(label).title).toMatch(/^Add \.cube files or HaldCLUT images\./);
+  });
+
+  it("keeps the Add buttons even and their labels on one line, wrapping the pair before a label", () => {
+    expect(ADD_BUTTON).toEqual({ flex: "1 1 0%", minWidth: "max-content" });
+    expect(lutCss(fakeApi().api.ui.tokens)).toMatch(/\.lut-tools-toolbar\) \{[^}]*flex-wrap: wrap;/);
   });
 
   it("keeps help text in tooltips, not in the panel", async () => {

@@ -167,7 +167,9 @@ function headerFolder(list: Element, target: EventTarget): string | null {
   return header.querySelector(`[${FOLDER_ATTR}]`)?.getAttribute(FOLDER_ATTR) ?? null;
 }
 
-const TOOL = { flex: 1 } as const;
+// Even halves while both labels fit on one line; past that the toolbar wraps
+// and each button takes a row, so a label never breaks.
+export const ADD_BUTTON = { flex: "1 1 0%", minWidth: "max-content" } as const;
 const ADD_TIP = "Add .cube files or HaldCLUT images. Adding a missing LUT's file again brings it back.";
 
 function LibraryList({ library, look, current }: { library: Library; look: PhotoLook; current: StoredLut | null }) {
@@ -255,10 +257,10 @@ function LibraryList({ library, look, current }: { library: Library; look: Photo
   return (
     <div>
       <div className={cls.toolbar}>
-        <Button variant="secondary" size="sm" style={TOOL} title={t(ADD_TIP)} disabled={adding !== null} onClick={() => filesRef.current?.click()}>
+        <Button variant="secondary" size="sm" style={ADD_BUTTON} title={t(ADD_TIP)} disabled={adding !== null} onClick={() => filesRef.current?.click()}>
           {t("Add files…")}
         </Button>
-        <Button variant="secondary" size="sm" style={TOOL} title={t(ADD_TIP)} disabled={adding !== null} onClick={() => folderRef.current?.click()}>
+        <Button variant="secondary" size="sm" style={ADD_BUTTON} title={t(ADD_TIP)} disabled={adding !== null} onClick={() => folderRef.current?.click()}>
           {t("Add folder…")}
         </Button>
       </div>

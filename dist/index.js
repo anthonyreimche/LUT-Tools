@@ -1963,7 +1963,7 @@ var Y = "lut-tools", X = {
 }, zt = "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;";
 function Bt(e) {
 	return `
-:where(.${X.toolbar}) { margin-bottom: 0.5rem; display: flex; gap: 0.25rem; }
+:where(.${X.toolbar}) { margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 :where(.${X.search}) { margin-bottom: 0.5rem; }
 :where(.${X.name}) { min-width: 0; font-size: ${e.textSm}; color: ${e.textPrimary}; ${zt} }
 :where(.${X.empty}) { font-size: ${e.textXs}; color: ${e.textMuted}; }
@@ -2110,7 +2110,10 @@ function Xt(e, t) {
 	let n = t.closest("[aria-expanded]");
 	return !n || !e.contains(n) ? null : n.querySelector(`[${Yt}]`)?.getAttribute(Yt) ?? null;
 }
-var Zt = { flex: 1 }, Qt = "Add .cube files or HaldCLUT images. Adding a missing LUT's file again brings it back.";
+var Zt = {
+	flex: "1 1 0%",
+	minWidth: "max-content"
+}, Qt = "Add .cube files or HaldCLUT images. Adding a missing LUT's file again brings it back.";
 function $t({ library: e, look: t, current: n }) {
 	Vt(e);
 	let { Button: r, TextInput: i, List: a, ListRow: o, ListGroup: s } = J.ui, { ContextMenu: c } = J.components, l = J.develop.useParamScope(), u = J.i18n.useT(), [d, f] = q.useState(""), [p, m] = q.useState(/* @__PURE__ */ new Set()), [h, g] = q.useState(null), [_, v] = q.useState(null), [y, b] = q.useState(null), x = q.useRef(null), S = q.useRef(null);
